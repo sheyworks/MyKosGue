@@ -24,6 +24,10 @@ Net.Remotes = table.freeze({
 	SetProfile = table.freeze({ "string", "string" }), -- Mami/Papi, nama kos
 	ChatTenant = table.freeze({ "string" }), -- roomId
 	EvictTenant = table.freeze({ "string" }), -- roomId
+	SwapTenant = table.freeze({ "string" }), -- calonId
+	SetFilter = table.freeze({ "number" }), -- persen, 0 = mati
+	ToggleClosed = table.freeze({}),
+	CollectAll = table.freeze({ "string" }), -- cara
 	ChooseEvent = table.freeze({ "string", "number" }), -- eventId, nomor pilihan
 	BuyLand = table.freeze({}),
 	BuildBusiness = table.freeze({ "string" }),

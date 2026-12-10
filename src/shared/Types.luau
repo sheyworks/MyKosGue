@@ -27,6 +27,7 @@ export type Tenant = {
 	lateDays: number,
 	lastCollect: number,
 	lastChat: number?,
+	broughtFriend: boolean?,
 	missed: number?, -- berapa kali sewa harian tidak dibayar
 }
 
@@ -60,6 +61,9 @@ export type PlayerData = {
 	monthIncome: number,
 	nextTenantId: number,
 	adDays: number,
+	filter: number, -- 0 = mati
+	closed: boolean, -- pendaftaran ditutup
+	likes: { [string]: number }, -- userId -> hari nyata terakhir diberi like
 	landSlots: number,
 	buildings: { Building },
 	tenants: { [string]: Tenant },

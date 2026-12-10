@@ -55,6 +55,10 @@ function TenantService.tick(player: Player, data: any, nyepi: boolean)
 	if candidate then
 		table.insert(list(player), candidate)
 	end
+	local friend = Tenant.friend(data, #list(player), rng)
+	if friend then
+		table.insert(list(player), friend)
+	end
 end
 
 function TenantService.init()
@@ -79,6 +83,20 @@ function TenantService.init()
 		end
 		table.remove(list(player), index)
 		return "ok"
+	end)
+	Session.action("SwapTenant", function(player, data, candidateId)
+		local index = find(player, candidateId)
+		return if index then Tenant.swap(data, list(player), index, rng) else "invalid"
+	end)
+	Session.action("SetFilter", function(_, data, percent)
+		return Tenant.setFilter(data, percent)
+	end)
+	Session.action("ToggleClosed", function(_, data)
+		data.closed = not data.closed
+		return "ok"
+	end)
+	Session.action("CollectAll", function(_, data, method)
+		return Tenant.collectAll(data, method, rng)
 	end)
 	Session.action("EvictTenant", function(_, data, roomId)
 		return Tenant.evict(data, roomId)

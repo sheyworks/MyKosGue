@@ -39,6 +39,60 @@ function Tenant.roll(data: any, rng: () -> number): any
 	}
 end
 
+-- Filter otomatis: budget minimal `data.filter`% dari kamar kosong termurah.
+function Tenant.passes(data: any, candidate: any): boolean
+	if data.filter == 0 then
+		return true
+	end
+	local cheapest = math.huge
+	for _, building in data.buildings do
+		for _, room in building.rooms do
+			if not room.tenantId then
+				cheapest =
+					math.min(cheapest, Formulas.roomMarketPrice(room.facilities, data.district))
+			end
+		end
+	end
+	return cheapest == math.huge or candidate.budget >= cheapest * data.filter / 100
+end
+
+-- "ok" | "invalid". 0 = mati, selain itu 10–100 kelipatan 10.
+function Tenant.setFilter(data: any, percent: number): string
+	if percent < 0 or percent > 100 or percent % 10 ~= 0 then
+		return "invalid"
+	end
+	data.filter = percent
+	return "ok"
+end
+
+-- "ok" | "invalid"
+function Tenant.swap(data: any, candidates: { any }, index: number, rng: () -> number): string
+	if not candidates[index] then
+		return "invalid"
+	end
+	data.reputation = math.clamp(data.reputation + Tenants.swapReputation, 0, 100)
+	candidates[index] = Tenant.roll(data, rng)
+	return "ok"
+end
+
+-- Penghuni yang sudah akrab membawa satu teman, sekali saja.
+function Tenant.friend(data: any, waiting: number, rng: () -> number): any?
+	if data.closed or waiting >= Tenants.maxCandidates then
+		return nil
+	end
+	for _, tenant in data.tenants do
+		if tenant.closeness > Tenants.friendCloseness and not tenant.broughtFriend then
+			tenant.broughtFriend = true
+			local candidate = Tenant.roll(data, rng)
+			local range = (Tenants.budgets :: any)[tenant.job]
+			candidate.job = tenant.job
+			candidate.budget = math.clamp(candidate.budget, range.min, range.max)
+			return candidate
+		end
+	end
+	return nil
+end
+
 -- Satu hari berlalu di papan calon. Mengembalikan sisa hari dan calon baru (kalau ada).
 function Tenant.arrive(
 	data: any,
@@ -52,9 +106,13 @@ function Tenant.arrive(
 		return math.floor(rng() * Tenants.candidateDaysMax) + 1
 	end
 	local speed = (if data.adDays > 0 then 2 else 1) * Formulas.demand(data.district, month, day)
+	if data.closed then
+		return wait or interval(), nil
+	end
 	local days = (wait or interval()) - speed
 	if days <= 0 and waiting < Tenants.maxCandidates then
-		return interval(), Tenant.roll(data, rng)
+		local candidate = Tenant.roll(data, rng)
+		return interval(), if Tenant.passes(data, candidate) then candidate else nil
 	end
 	return days, nil
 end
@@ -110,6 +168,20 @@ function Tenant.collectDebt(data: any, roomId: string, method: string, roll: num
 	tenant.debt = 0
 	tenant.lateDays = 0
 	return "paid"
+end
+
+-- "ok" | "invalid" (tidak ada yang bisa ditagih)
+function Tenant.collectAll(data: any, method: string, rng: () -> number): string
+	local result = "invalid"
+	for _, building in data.buildings do
+		for _, room in building.rooms do
+			local outcome = Tenant.collectDebt(data, room.id, method, rng())
+			if outcome == "paid" or outcome == "refused" then
+				result = "ok"
+			end
+		end
+	end
+	return result
 end
 
 -- "ok" | "locked" (belum cukup sering nunggak) | "invalid". Hutangnya hangus.

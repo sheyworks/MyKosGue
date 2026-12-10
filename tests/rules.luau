@@ -599,5 +599,55 @@ for _, plot in Plots do
 	check(`{plot.id} bukan lewat bandara`, id ~= "bandara", true)
 end
 
+-- Tukar, filter, tutup pendaftaran, tagih semua, teman
+local board = fresh()
+local queue = { candidate(board), candidate(board) }
+local firstId, rep = queue[1].id, board.reputation
+check("tukar calon", Tenant.swap(board, queue, 1, always(0.3)), "ok")
+check("diganti calon lain", queue[1].id ~= firstId, true)
+check("tukar -2 reputasi", board.reputation, rep - 2)
+check("tukar nomor palsu", Tenant.swap(board, queue, 9, always(0.3)), "invalid")
+
+check("filter mati", Tenant.passes(board, { budget = 1 }), true)
+check("filter ganjil ditolak", Tenant.setFilter(board, 55), "invalid")
+check("filter 100%", Tenant.setFilter(board, 100), "ok")
+local cheapest = Formulas.roomMarketPrice({}, "denpasar")
+check("budget kurang disaring", Tenant.passes(board, { budget = cheapest - 1 }), false)
+check("budget cukup lolos", Tenant.passes(board, { budget = cheapest }), true)
+board.filter = 50
+check("filter 50%", Tenant.passes(board, { budget = cheapest / 2 }), true)
+board.filter = 0
+
+board.closed = true
+check("pendaftaran tutup = tanpa calon", select(2, Tenant.arrive(board, 1, 0, 5, always(0))), nil)
+board.closed = false
+
+local owed = fresh()
+for n = 1, 2 do
+	local who = candidate(owed)
+	Tenant.accept(owed, who, `1-{n}`)
+	owed.tenants[who.id].debt = 10_000
+end
+local wallet = owed.cash
+check("tagih semua", Tenant.collectAll(owed, "keras", always(0)), "ok")
+check("dua hutang masuk", owed.cash, wallet + 20_000)
+check("tidak ada hutang lagi", Tenant.collectAll(owed, "keras", always(0)), "invalid")
+
+local pals = fresh()
+local buddy = candidate(pals, "Perawat")
+Tenant.accept(pals, buddy, "1-1")
+pals.tenants[buddy.id].closeness = 60
+check("belum cukup akrab", Tenant.friend(pals, 0, always(0.5)), nil)
+pals.tenants[buddy.id].closeness = 65
+local pal = Tenant.friend(pals, 0, always(0.5))
+check("bawa teman sepekerjaan", pal and pal.job, "Perawat")
+check("sekali saja", Tenant.friend(pals, 0, always(0.5)), nil)
+
+local old = Schema.template(EconomyConfig)
+old.version, old.filter, old.closed, old.likes = 4, nil, nil, nil
+local upgraded = Schema.migrate(old)
+check("migrasi v5 filter", upgraded.filter, 0)
+check("migrasi v5 pendaftaran", upgraded.closed, false)
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

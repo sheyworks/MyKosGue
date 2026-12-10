@@ -131,6 +131,32 @@ function Sections.finance(kit: any, state: any)
 	action(kit, `Pinjol • {money(pinjol.amount)}`, "TakeLoan", "pinjol")
 end
 
+-- Pengaturan di atas daftar calon.
+function Sections.tenantTools(kit: any, state: any)
+	local row = kit.row(kit.list, kit.next())
+	local door = if state.closed then "Pendaftaran: TUTUP" else "Pendaftaran: buka"
+	kit.button(row, door, 170, function()
+		kit.invoke("ToggleClosed")
+	end)
+	local steps = { [0] = 50, [50] = 80, [80] = 100, [100] = 0 }
+	local label = if state.filter == 0 then "mati" else `{state.filter}%`
+	kit.button(row, `Filter budget: {label}`, 170, function()
+		kit.invoke("SetFilter", steps[state.filter] or 0)
+	end)
+
+	for _, room in state.rooms do
+		if room.tenant and room.tenant.debt > 0 then
+			local collect = kit.row(kit.list, kit.next())
+			for _, method in { "halus", "tegas", "keras" } do
+				kit.button(collect, `Tagih semua ({method})`, 170, function()
+					kit.invoke("CollectAll", method)
+				end)
+			end
+			break
+		end
+	end
+end
+
 function Sections.passport(kit: any, state: any)
 	local ids = {}
 	for id in Landmarks.list do

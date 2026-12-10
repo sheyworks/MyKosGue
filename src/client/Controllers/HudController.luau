@@ -253,6 +253,15 @@ function draw(state: any) -- dideklarasikan di atas
 	local showCandidates = not focused or (rooms[1] ~= nil and not rooms[1].tenant)
 	if showCandidates then
 		label(list, "Calon Penghuni", nextOrder(), "Title")
+		if not focused then
+			Sections.tenantTools({
+				list = list,
+				next = nextOrder,
+				row = row,
+				button = button,
+				invoke = invoke,
+			}, state)
+		end
 		if #candidates == 0 then
 			label(list, "Belum ada calon. Tunggu beberapa hari.", nextOrder())
 		end
@@ -271,6 +280,9 @@ function draw(state: any) -- dideklarasikan di atas
 				end)
 			end
 		end
+		button(actions, `Tukar ({Tenants.swapReputation} rep)`, 120, function()
+			invoke("SwapTenant", candidate.id)
+		end)
 		button(actions, "Tolak", 80, function()
 			invoke("RejectTenant", candidate.id)
 		end)

@@ -125,6 +125,8 @@ function Session.push(player: Player, report: any?, stamps: { string }?)
 		staff = data.staff,
 		event = card(data, Session.events[player]),
 		adDays = data.adDays,
+		filter = data.filter,
+		closed = data.closed,
 		loans = loans,
 		bankLimit = Loan.bankLimit(data),
 		district = data.district,
