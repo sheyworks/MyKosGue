@@ -31,10 +31,12 @@ local MESSAGES: { [string]: string } = {
 	limited = "Pelan-pelan",
 	owned = "Sudah aktif",
 	active = "Pinjaman itu masih berjalan",
+	land = "Beli lahan dulu",
+	building = "Masih dibangun",
 	limit = "Belum ada plafon, tunggu tutup buku pertama",
 }
 
-local TABS = { "Kamar", "Gedung", "Keuangan" }
+local TABS = { "Kamar", "Gedung", "Usaha", "Keuangan" }
 local tab = "Kamar"
 
 local gui: ScreenGui
@@ -175,7 +177,7 @@ function draw(state: any) -- dideklarasikan di atas
 	if not focused then
 		local tabs = row(list, nextOrder())
 		for _, name in TABS do
-			button(tabs, (if name == tab then "● " else "") .. name, 110, function()
+			button(tabs, (if name == tab then "● " else "") .. name, 100, function()
 				tab = name
 				draw(lastState)
 			end)
@@ -190,6 +192,9 @@ function draw(state: any) -- dideklarasikan di atas
 		}
 		if tab == "Gedung" then
 			Sections.building(kit, state)
+			return
+		elseif tab == "Usaha" then
+			Sections.business(kit, state)
 			return
 		elseif tab == "Keuangan" then
 			Sections.finance(kit, state)

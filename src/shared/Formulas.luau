@@ -107,6 +107,33 @@ function Formulas.businessUpgradeCost(business: string, currentLevel: number): n
 	return round(capital * Businesses.upgradeCostRate * currentLevel)
 end
 
+function Formulas.businessSeason(business: string, month: number): number
+	return if business == "laundry" and (Calendar.rainyMonths :: any)[month]
+		then Calendar.rainyLaundryIncome
+		else 1
+end
+
+-- Pengali kedatangan calon penghuni.
+function Formulas.demand(district: string, month: number): number
+	local quiet = district == "canggu" and not (Calendar.touristMonths :: any)[month]
+	return if quiet then Calendar.cangguOffSeasonOccupancy else 1
+end
+
+-- Uang yang tertanam di lahan & usaha (untuk total aset).
+function Formulas.businessValue(data: any): number
+	local value = 0
+	if data.district then
+		value = data.landSlots * Economy.landPerSlot * (Districts :: any)[data.district].land
+	end
+	for _, business in data.businesses do
+		value += (Businesses.list :: any)[business.id].capital
+		for level = 1, business.level - 1 do
+			value += Formulas.businessUpgradeCost(business.id, level)
+		end
+	end
+	return round(value)
+end
+
 function Formulas.utilityCost(occupiedRooms: number, acCount: number): number
 	return occupiedRooms * (Economy.electricityPerRoom + Economy.waterPerRoom)
 		+ acCount * Economy.electricityPerAc

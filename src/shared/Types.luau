@@ -58,6 +58,7 @@ export type PlayerData = {
 	monthIncome: number,
 	nextTenantId: number,
 	adDays: number,
+	landSlots: number,
 	buildings: { Building },
 	tenants: { [string]: Tenant },
 	businesses: { Business },

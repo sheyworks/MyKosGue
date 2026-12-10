@@ -34,7 +34,8 @@ return table.freeze({
 		rent = 1.10,
 		land = 1.20,
 		maintenance = 1.0,
-		bonus = table.freeze({}),
+		-- GDD: galeri & homestay (belum ada); sementara warmindo & angkringan
+		bonus = table.freeze({ warmindo = true, angkringan = true }),
 		tenants = "Seniman, instruktur yoga, wisatawan lama",
 		risk = "Jalan ditutup saat upacara, monyet usil",
 	}),

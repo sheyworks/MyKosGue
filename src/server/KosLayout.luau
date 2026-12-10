@@ -155,6 +155,65 @@ function KosLayout.build(floors: number): { Part }
 	return parts
 end
 
+-- Posisi 6 petak usaha, kiri-kanan gedung
+local SLOTS = {
+	{ -44, 16 },
+	{ 44, 16 },
+	{ -44, -12 },
+	{ 44, -12 },
+	{ -44, -40 },
+	{ 44, -40 },
+}
+local ROOF_COLORS = { "AlangAlang", "KayuJati", "BiruLaut", "BataMerah", "EmasPrada" }
+
+-- Isi satu petak: kosong, sedang dibangun (perancah), atau kios jadi.
+function KosLayout.land(slot: number, business: string?, level: number?, ready: boolean?): { Part }
+	local x, z = SLOTS[slot][1], SLOTS[slot][2]
+	local parts: { Part } = {}
+	local function add(
+		name: string,
+		size: { number },
+		dx: number,
+		y: number,
+		dz: number,
+		color: string,
+		material: string
+	)
+		table.insert(parts, {
+			name = name,
+			size = size,
+			pos = { x + dx, GROUND + y + size[2] / 2, z + dz },
+			color = color,
+			material = material,
+			collide = true,
+			tags = {},
+		})
+	end
+
+	add("Petak", { 24, 0.2, 24 }, 0, 0, 0, "Pasir", "Sand")
+	if not business then
+		return parts
+	end
+	if not ready then
+		for _, dx in { -8, 8 } do
+			for _, dz in { -8, 8 } do
+				add("Perancah", { 1, 8, 1 }, dx, 0.2, dz, "KayuJati", "Wood")
+			end
+		end
+		return parts
+	end
+	-- Kios terbuka menghadap gedung
+	local back = if x < 0 then -1 else 1
+	add("Meja", { 3, 3, 14 }, 0, 0.2, 0, "KayuJati", "Wood")
+	add("DindingKios", { 1, 9, 18 }, back * 8, 0.2, 0, "PutihKapur", "SmoothPlastic")
+	for _, dz in { -8.5, 8.5 } do
+		add("Tiang", { 1, 9, 1 }, -back * 8, 0.2, dz, "KayuJati", "Wood")
+	end
+	add("AtapKios", { 18, 1, 20 }, 0, 9.2, 0, ROOF_COLORS[level or 1], "Wood")
+	add("PapanUsaha", { 1, 3, 10 }, -back * 9.5, 8, 0, "OranyeSenja", "SmoothPlastic")
+	return parts
+end
+
 -- Warna perabot per level 1–5
 local LEVEL_COLORS = { "KayuJati", "AlangAlang", "BiruLaut", "BataMerah", "EmasPrada" }
 

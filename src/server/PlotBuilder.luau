@@ -4,6 +4,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Businesses = require(ReplicatedStorage.Shared.Config.Businesses)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local KosLayout = require("./KosLayout")
 
@@ -60,6 +61,58 @@ function PlotBuilder.furnish(model: Model, rooms: { any })
 	folder.Parent = model
 end
 
+local function sign(part: Part, text: string)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(150, 36)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
+	gui.MaxDistance = 150
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = (Palette :: any).PanelKrem
+	label.TextColor3 = (Palette :: any).Aspal
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Text = text
+	label.Parent = gui
+	gui.Parent = part
+end
+
+-- Petak lahan & usaha; bangun ulang hanya kalau berubah.
+function PlotBuilder.lands(model: Model, slots: number, businesses: { any }, daysPlayed: number)
+	local signature = { tostring(slots) }
+	for _, business in businesses do
+		local ready = daysPlayed >= business.readyDay
+		table.insert(signature, `{business.id}{business.level}{ready}`)
+	end
+	local key = table.concat(signature, "|")
+	if model:GetAttribute("Usaha") == key then
+		return
+	end
+	model:SetAttribute("Usaha", key)
+
+	local old = model:FindFirstChild("Usaha")
+	if old then
+		old:Destroy()
+	end
+	local origin = model:GetAttribute("Origin") :: Vector3
+	local folder = Instance.new("Folder")
+	folder.Name = "Usaha"
+	for slot = 1, slots do
+		local business = businesses[slot]
+		local ready = business ~= nil and daysPlayed >= business.readyDay
+		local specs =
+			KosLayout.land(slot, business and business.id, business and business.level, ready)
+		for _, spec in specs do
+			local part = makePart(spec, origin)
+			if spec.name == "PapanUsaha" then
+				sign(part, `{(Businesses.list :: any)[business.id].name} Lv{business.level}`)
+			end
+			part.Parent = folder
+		end
+	end
+	folder.Parent = model
+end
+
 -- Bangun (ulang) isi plot kalau jumlah lantai berubah.
 function PlotBuilder.setFloors(model: Model, floors: number)
 	if model:GetAttribute("Floors") == floors then
@@ -68,6 +121,7 @@ function PlotBuilder.setFloors(model: Model, floors: number)
 	local origin = model:GetAttribute("Origin") :: Vector3
 	model:ClearAllChildren()
 	model:SetAttribute("Isi", nil)
+	model:SetAttribute("Usaha", nil)
 	model:SetAttribute("Floors", floors)
 	local roof = Instance.new("Model")
 	roof.Name = "Atap"

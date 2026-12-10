@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Tenants = require(ReplicatedStorage.Shared.Config.Tenants)
 local Tenant = require(ReplicatedStorage.Shared.Rules.Tenant)
+local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local Session = require("../Session")
 
 local random = Random.new()
@@ -44,7 +45,8 @@ function TenantService.tick(player: Player, data: any, nyepi: boolean)
 		return
 	end
 	-- Brosur aktif: calon datang 2x lebih sering
-	local speed = if data.adDays > 0 then 2 else 1
+	local month = ReplicatedStorage:GetAttribute("Month") :: number
+	local speed = (if data.adDays > 0 then 2 else 1) * Formulas.demand(data.district, month)
 	local days = (waiting[player] or random:NextInteger(1, Tenants.candidateDaysMax)) - speed
 	if days <= 0 and #list(player) < Tenants.maxCandidates then
 		table.insert(list(player), Tenant.roll(data, rng))

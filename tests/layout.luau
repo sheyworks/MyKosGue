@@ -142,6 +142,42 @@ for floor = 2, 4 do
 end
 check("lantai teratas tanpa tangga", solidAt(11, 1.4 + 3 * 14 + 7, -17.25, 1, 1, 1), nil)
 
+-- Petak usaha: 6 petak 24x24, tidak menabrak gedung, gerbang, atau satu sama lain
+local plots = {}
+for slot = 1, 6 do
+	local pad
+	for _, part in KosLayout.land(slot, "angkringan", 1, true) do
+		check(`petak {slot} di dalam plot`, math.abs(part.pos[1]) + part.size[1] / 2 <= 64, true)
+		check(`petak {slot} di dalam plot z`, math.abs(part.pos[3]) + part.size[3] / 2 <= 64, true)
+		check(`petak {slot} di luar gedung`, math.abs(part.pos[1]) - part.size[1] / 2 >= 26, true)
+		if part.name == "Petak" then
+			pad = part
+		end
+	end
+	check(`petak {slot} 24x24`, pad.size[1] == 24 and pad.size[3] == 24, true)
+	for _, other in plots do
+		check(`petak {slot} tidak bertumpuk`, overlaps(pad, other.size, other.pos), false)
+	end
+	table.insert(plots, pad)
+end
+local function countNamed(list, name)
+	local n = 0
+	for _, part in list do
+		if part.name == name then
+			n += 1
+		end
+	end
+	return n
+end
+check("lahan kosong hanya petak", #KosLayout.land(1), 1)
+check(
+	"sedang dibangun ada perancah",
+	countNamed(KosLayout.land(1, "parkir", 1, false), "Perancah"),
+	4
+)
+check("jadi: ada papan", countNamed(KosLayout.land(1, "parkir", 1, true), "PapanUsaha"), 1)
+check("jadi: tanpa perancah", countNamed(KosLayout.land(1, "parkir", 1, true), "Perancah"), 0)
+
 -- Perabot & penghuni
 local full = { kasur = 5, lemari = 5, meja = 5, ac = 5, kamarMandi = 5 }
 check("kamar kosong tanpa isi", #KosLayout.furnish("1-1", {}, false), 0)

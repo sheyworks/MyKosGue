@@ -1,5 +1,6 @@
 -- Jalankan: lune run tests/rules
 local Build = require("../src/shared/Rules/Build")
+local Business = require("../src/shared/Rules/Business")
 local Economy = require("../src/shared/Rules/Economy")
 local EconomyConfig = require("../src/shared/Config/Economy")
 local Formulas = require("../src/shared/Formulas")
@@ -45,6 +46,7 @@ v1.cash = 123
 local v2 = Schema.migrate(v1)
 check("migrasi ke versi terbaru", v2.version, Schema.template(EconomyConfig).version)
 check("iklan ditambah", v2.adDays, 0)
+check("lahan ditambah", v2.landSlots, 0)
 check("kotak sewa ditambah", v2.rentBox, 0)
 check("id penghuni ditambah", v2.nextTenantId, 1)
 check("kas lama utuh", v2.cash, 123)
@@ -279,6 +281,71 @@ online.cash = 0
 local scary = Economy.close(online)
 check("telat = teror", scary.terror, true)
 check("reputasi -5", online.reputation, 45)
+
+-- Lahan & usaha
+local land = fresh()
+land.cash = 200_000_000
+check("lahan butuh Lv10", Business.buyLand(land), "level")
+check("usaha butuh Lv10", Business.build(land, "angkringan"), "level")
+land.level = 10
+check("belum punya lahan", Business.build(land, "angkringan"), "land")
+check("beli lahan", Business.buyLand(land), "ok")
+check("harga lahan", land.cash, 190_000_000)
+check("bangun angkringan", Business.build(land, "angkringan"), "ok")
+check("modal dipotong", land.cash, 178_000_000)
+check("satu per jenis", Business.build(land, "angkringan"), "owned")
+check("usaha palsu", Business.build(land, "tambang"), "invalid")
+check("petak sudah terpakai", Business.build(land, "parkir"), "land")
+check("selesai 11 hari", land.businesses[1].readyDay, 11)
+check("belum jadi, belum ada pemasukan", Business.dailyIncome(land, 5), 0)
+check("belum bisa upgrade", Business.upgrade(land, "angkringan"), "building")
+check("belum ada perawatan", Business.upkeep(land), 0)
+land.daysPlayed = 11
+check(
+	"pemasukan harian",
+	Business.dailyIncome(land, 5),
+	math.floor(Formulas.businessIncome("angkringan", 1, 0, 50, 1, "denpasar") / 30 + 0.5)
+)
+check("perawatan setelah jadi", Business.upkeep(land), 250_000)
+check(
+	"aset = kas + lantai + lahan + modal",
+	Level.assets(land),
+	178_000_000 + 15_000_000 + 10_000_000 + 12_000_000
+)
+check("upgrade usaha", Business.upgrade(land, "angkringan"), "ok")
+check("biaya upgrade 0,6 x modal x level", land.cash, 178_000_000 - 7_200_000)
+check("upgrade masuk aset", Level.assets(land), 215_000_000 - 0)
+land.businesses[1].level = 5
+check("usaha maksimal", Business.upgrade(land, "angkringan"), "max")
+land.cash = 0
+check("uang kurang beli lahan", Business.buyLand(land), "money")
+land.cash = 500_000_000
+for _ = 1, 5 do
+	Business.buyLand(land)
+end
+check("maksimal 6 petak", Business.buyLand(land), "max")
+local canggu = fresh()
+canggu.district, canggu.level, canggu.cash = "canggu", 10, 100_000_000
+Business.buyLand(canggu)
+check("lahan Canggu 1,5x", canggu.cash, 85_000_000)
+
+-- Pemasukan usaha masuk kotak, perawatan masuk tutup buku
+local shop = fresh()
+shop.level, shop.cash = 10, 100_000_000
+Business.buyLand(shop)
+Business.build(shop, "fotokopi")
+shop.daysPlayed = 20
+local expected = Business.dailyIncome(shop, 5)
+Economy.tickDay(shop, 5, always(0.99))
+check("masuk kotak sewa", shop.rentBox, expected)
+check("perawatan usaha ditagih", Economy.close(shop).maintenance, 150_000 + 450_000)
+
+-- Musim & permintaan
+check("laundry ramai musim hujan", Formulas.businessSeason("laundry", 1), 1.25)
+check("laundry biasa", Formulas.businessSeason("laundry", 5), 1)
+check("canggu sepi di luar musim turis", Formulas.demand("canggu", 2), 0.7)
+check("canggu musim turis", Formulas.demand("canggu", 7), 1)
+check("denpasar tetap", Formulas.demand("denpasar", 2), 1)
 
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

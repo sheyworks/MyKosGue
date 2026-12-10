@@ -10,6 +10,7 @@ local PlotBuilder = require("./PlotBuilder")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Economy = require(ReplicatedStorage.Shared.Rules.Economy)
 local Loan = require(ReplicatedStorage.Shared.Rules.Loan)
+local Business = require(ReplicatedStorage.Shared.Rules.Business)
 local DataService = require("./Services/DataService")
 
 local MAX_PLOT_DISTANCE = 80
@@ -52,6 +53,7 @@ function Session.push(player: Player, report: any?)
 	if model and model:IsA("Model") then
 		PlotBuilder.setFloors(model, data.buildings[1].floors)
 		PlotBuilder.furnish(model, data.buildings[1].rooms)
+		PlotBuilder.lands(model, data.landSlots, data.businesses, data.daysPlayed)
 	end
 
 	local rooms = {}
@@ -73,7 +75,19 @@ function Session.push(player: Player, report: any?)
 			installment = Loan.installment(loan),
 		})
 	end
+	local month = ReplicatedStorage:GetAttribute("Month") :: number
+	local businesses = {}
+	for _, business in data.businesses do
+		businesses[business.id] = {
+			level = business.level,
+			daysLeft = math.max(business.readyDay - data.daysPlayed, 0),
+			income = Business.monthlyIncome(data, business, month),
+		}
+	end
 	stateEvent:FireClient(player, {
+		landSlots = data.landSlots,
+		landPrice = data.district and Business.landPrice(data),
+		businesses = businesses,
 		staff = data.staff,
 		adDays = data.adDays,
 		loans = loans,

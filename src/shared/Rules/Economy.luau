@@ -5,6 +5,7 @@ local Config = require("../Config/Economy")
 local Levels = require("../Config/Levels")
 local Tenants = require("../Config/Tenants")
 local Formulas = require("../Formulas")
+local Business = require("./Business")
 local Level = require("./Level")
 local Loan = require("./Loan")
 local Staff = require("./Staff")
@@ -58,6 +59,10 @@ function Economy.tickDay(data: any, month: number, rng: () -> number)
 		end
 	end)
 
+	local business = Business.dailyIncome(data, month)
+	paid += business
+	daily += business
+
 	-- Kotak sewa penuh: kelebihan sewa hangus
 	local capacity = math.max(daily * Config.rentBoxDays, data.rentBox)
 	data.rentBox = math.min(data.rentBox + paid, capacity)
@@ -88,7 +93,8 @@ function Economy.close(data: any)
 		end
 	end)
 	local utility = Formulas.utilityCost(occupied, ac)
-	local maintenance = Formulas.maintenanceCost(Level.buildingValue(data), 0, data.district)
+	local maintenance =
+		Formulas.maintenanceCost(Level.buildingValue(data), Business.upkeep(data), data.district)
 	local salaries = Staff.salaries(data)
 	local installments, online = Loan.payMonth(data)
 	local total = utility + maintenance + salaries + installments

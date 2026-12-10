@@ -4,12 +4,23 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared") :: any
+local Businesses = require(Shared.Config.Businesses) :: any
 local Economy = require(Shared.Config.Economy) :: any
 local Formulas = require(Shared.Formulas) :: any
 local Levels = require(Shared.Config.Levels) :: any
 
 local money = Formulas.formatRupiah
 local STAFF_ORDER = { "wifi", "cleaning", "parkiran", "penjaga", "satpam" }
+local BUSINESS_ORDER = {
+	"angkringan",
+	"parkir",
+	"warmindo",
+	"fotokopi",
+	"laundry",
+	"rental_ps",
+	"futsal",
+	"coworking",
+}
 
 local Sections = {}
 
@@ -61,6 +72,40 @@ function Sections.building(kit: any, state: any)
 		text(kit, `✔ Aktif {state.adDays} hari lagi`)
 	else
 		action(kit, `Pasang brosur • {money(Economy.ads.brosur)}`, "BuyAd")
+	end
+end
+
+function Sections.business(kit: any, state: any)
+	title(kit, "Lahan")
+	if state.level < Businesses.unlock then
+		text(kit, `🔒 Lahan & usaha terbuka di Lv{Businesses.unlock}`)
+		return
+	end
+	text(kit, `Petak dimiliki: {state.landSlots}/{Economy.businessSlots}`)
+	if state.landSlots < Economy.businessSlots then
+		action(kit, `Beli petak • {money(state.landPrice)}`, "BuyLand")
+	end
+
+	title(kit, "Usaha")
+	for _, id in BUSINESS_ORDER do
+		local info = Businesses.list[id]
+		local owned = state.businesses[id]
+		if not owned then
+			text(
+				kit,
+				`{info.name} • ±{money(info.income)}/bulan • rawat {money(info.upkeep)}`
+					.. ` • bangun {info.buildDays} hari`
+			)
+			action(kit, `Bangun • {money(info.capital)}`, "BuildBusiness", id)
+		elseif owned.daysLeft > 0 then
+			text(kit, `🚧 {info.name} • selesai {owned.daysLeft} hari lagi`)
+		else
+			text(kit, `✔ {info.name} Lv{owned.level} • ±{money(owned.income)}/bulan`)
+			if owned.level < Businesses.maxLevel then
+				local cost = money(Formulas.businessUpgradeCost(id, owned.level))
+				action(kit, `Upgrade {info.name} • {cost}`, "UpgradeBusiness", id)
+			end
+		end
 	end
 end
 

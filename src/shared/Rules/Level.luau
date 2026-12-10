@@ -20,7 +20,10 @@ end
 
 -- Total aset: kas + bangunan - sisa pinjaman (supaya syarat level tidak bisa dipenuhi dengan berutang).
 function Level.assets(data: any): number
-	return data.cash + Level.buildingValue(data) - Loan.outstanding(data)
+	return data.cash
+		+ Level.buildingValue(data)
+		+ Formulas.businessValue(data)
+		- Loan.outstanding(data)
 end
 
 local function meets(data: any, level: number): boolean

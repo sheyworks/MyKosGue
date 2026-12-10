@@ -18,6 +18,9 @@ Net.Remotes = table.freeze({
 	HireStaff = table.freeze({ "string" }),
 	FireStaff = table.freeze({ "string" }),
 	BuyAd = table.freeze({}),
+	BuyLand = table.freeze({}),
+	BuildBusiness = table.freeze({ "string" }),
+	UpgradeBusiness = table.freeze({ "string" }),
 	TakeLoan = table.freeze({ "string" }), -- "bank" | "pinjol"
 })
 
