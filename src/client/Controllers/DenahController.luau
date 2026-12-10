@@ -153,6 +153,9 @@ local function applyView()
 		return
 	end
 	restore()
+	-- Dibaca NpcController: penghuni di lantai tersembunyi ikut disembunyikan
+	player:SetAttribute("DenahPlot", model.Name)
+	player:SetAttribute("DenahLantai", shown)
 	for _, part in model:GetDescendants() do
 		if not part:IsA("BasePart") then
 			continue
@@ -239,6 +242,7 @@ local function exit()
 	active = false
 	session += 1
 	player:SetAttribute("Denah", false)
+	player:SetAttribute("DenahPlot", nil)
 	RunService:UnbindFromRenderStep("Denah")
 	restore()
 	showFloorButtons(false)

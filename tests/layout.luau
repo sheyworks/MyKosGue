@@ -178,18 +178,18 @@ check(
 check("jadi: ada papan", countNamed(KosLayout.land(1, "parkir", 1, true), "PapanUsaha"), 1)
 check("jadi: tanpa perancah", countNamed(KosLayout.land(1, "parkir", 1, true), "Perancah"), 0)
 
--- Perabot & penghuni
+-- Perabot (penghuni digambar klien sebagai NPC, lihat tests/npc)
 local full = { kasur = 5, lemari = 5, meja = 5, ac = 5, kamarMandi = 5 }
-check("kamar kosong tanpa isi", #KosLayout.furnish("1-1", {}, false), 0)
-check("penghuni punya badan & kepala", #KosLayout.furnish("1-1", {}, true), 2)
-check("tiap fasilitas muncul", #KosLayout.furnish("1-1", full, false), 5)
-local one = KosLayout.furnish("1-1", { kasur = 1 }, false)[1]
-local five = KosLayout.furnish("1-1", { kasur = 5 }, false)[1]
+check("kamar kosong tanpa isi", #KosLayout.furnish("1-1", {}), 0)
+check("tiap fasilitas muncul", #KosLayout.furnish("1-1", full), 5)
+check("penghuni bukan lagi kotak", #(KosLayout.furnish :: any)("1-1", {}, true), 0)
+local one = KosLayout.furnish("1-1", { kasur = 1 })[1]
+local five = KosLayout.furnish("1-1", { kasur = 5 })[1]
 check("level mengubah warna", one.color ~= five.color, true)
 check("level mengubah tinggi", five.size[2] > one.size[2], true)
 
 for _, box in hitboxes do
-	local items = KosLayout.furnish(box.roomId, full, true)
+	local items = KosLayout.furnish(box.roomId, full)
 	for _, item in items do
 		local inside = math.abs(item.pos[1] - box.pos[1]) + item.size[1] / 2 <= 9
 			and math.abs(item.pos[3] - box.pos[3]) + item.size[3] / 2 <= 8

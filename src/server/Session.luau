@@ -82,7 +82,7 @@ function Session.push(player: Player, report: any?, stamps: { string }?)
 	local model = plots and plots:FindFirstChild(player:GetAttribute("PlotId") or "")
 	if model and model:IsA("Model") then
 		PlotBuilder.setFloors(model, data.buildings[1].floors)
-		PlotBuilder.furnish(model, data.buildings[1].rooms, data.tenants)
+		PlotBuilder.furnish(model, data.buildings[1].rooms, data.tenants, player.UserId)
 		PlotBuilder.lands(model, data.landSlots, data.businesses, data.daysPlayed)
 	end
 

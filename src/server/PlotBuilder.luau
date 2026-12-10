@@ -2,6 +2,7 @@
 -- Mengubah data KosLayout jadi Part di workspace.Plots.
 
 local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Businesses = require(ReplicatedStorage.Shared.Config.Businesses)
@@ -27,24 +28,17 @@ local function makePart(spec: KosLayout.Part, origin: Vector3): Part
 	return part
 end
 
-local function bubble(head: Part, face: string)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(30, 30)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 2, 0)
-	gui.MaxDistance = 60
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	label.Text = face
-	label.Parent = gui
-	gui.Parent = head
-end
-
 -- Dipanggil setiap State dikirim; bangun ulang hanya kalau isi kamar berubah.
-function PlotBuilder.furnish(model: Model, rooms: { any }, tenants: { [string]: any })
+-- Penghuni hanya diterbitkan sebagai data (atribut "Penghuni"); NPC-nya digambar tiap klien.
+function PlotBuilder.furnish(
+	model: Model,
+	rooms: { any },
+	tenants: { [string]: any },
+	owner: number
+)
 	local origin = model:GetAttribute("Origin") :: Vector3
 	local signature = {}
+	local residents = {}
 	for _, room in rooms do
 		local owned = {}
 		for key, level in room.facilities do
@@ -54,12 +48,22 @@ function PlotBuilder.furnish(model: Model, rooms: { any }, tenants: { [string]: 
 		local tenant = room.tenantId and tenants[room.tenantId]
 		local face = if tenant then Tenant.face(tenant.mood) else ""
 		table.insert(signature, `{room.id}:{table.concat(owned)}:{room.tenantId or ""}{face}`)
+		if tenant then
+			table.insert(residents, {
+				key = `{owner}/{room.tenantId}`,
+				room = room.id,
+				job = tenant.job,
+				face = face,
+				facilities = room.facilities,
+			})
+		end
 	end
 	local key = table.concat(signature, "|")
 	if model:GetAttribute("Isi") == key then
 		return
 	end
 	model:SetAttribute("Isi", key)
+	model:SetAttribute("Penghuni", HttpService:JSONEncode(residents))
 
 	local old = model:FindFirstChild("Isi")
 	if old then
@@ -68,13 +72,8 @@ function PlotBuilder.furnish(model: Model, rooms: { any }, tenants: { [string]: 
 	local folder = Instance.new("Folder")
 	folder.Name = "Isi"
 	for _, room in rooms do
-		for _, spec in KosLayout.furnish(room.id, room.facilities, room.tenantId ~= nil) do
-			local part = makePart(spec, origin)
-			if spec.name == "KepalaPenghuni" then
-				part.Shape = Enum.PartType.Ball
-				bubble(part, Tenant.face(tenants[room.tenantId].mood))
-			end
-			part.Parent = folder
+		for _, spec in KosLayout.furnish(room.id, room.facilities) do
+			makePart(spec, origin).Parent = folder
 		end
 	end
 	folder.Parent = model
