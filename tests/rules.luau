@@ -649,5 +649,38 @@ local upgraded = Schema.migrate(old)
 check("migrasi v5 filter", upgraded.filter, 0)
 check("migrasi v5 pendaftaran", upgraded.closed, false)
 
+-- Gelar, syarat level, maksimalkan, upgrade massal
+check("gelar awal", Level.title(1), "Anak Kos Naik Pangkat")
+check("gelar antara", Level.title(9), "Juragan Gang")
+check("gelar 20+", Level.title(35), "Juragan Kota")
+check("syarat berikutnya dari Lv1", Level.nextRequirement(1), 8)
+check("syarat setelah Lv8", Level.nextRequirement(8), 12)
+check("tidak ada syarat lagi", Level.nextRequirement(20), nil)
+
+local fit = fresh()
+local bare = Formulas.facilityCost
+local expected = 0
+for _, facility in { "kasur", "lemari", "meja" } do
+	for level = 1, EconomyConfig.maxFacilityLevel do
+		expected += bare(facility, level)
+	end
+end
+check("biaya maksimalkan Lv1", Build.maxCost(fit, "1-1"), expected)
+fit.cash = expected - 1
+check("uang kurang, tidak ada yang berubah", Build.maximize(fit, "1-1"), "money")
+check("kamar tetap kosong", fit.buildings[1].rooms[1].facilities.kasur, nil)
+fit.cash, fit.level = expected, 1
+check("maksimalkan kamar", Build.maximize(fit, "1-1"), "ok")
+check("kasur mentok", fit.buildings[1].rooms[1].facilities.kasur, EconomyConfig.maxFacilityLevel)
+check("uang pas habis", fit.cash, 0)
+check("kamar palsu", Build.maximize(fit, "9-9"), "invalid")
+
+local many = fresh()
+check("biaya massal", Build.massCost(many, "kasur"), 4 * bare("kasur", 1))
+check("upgrade massal", Build.massUpgrade(many, "kasur"), "ok")
+check("semua kamar naik", many.buildings[1].rooms[4].facilities.kasur, 1)
+check("massal fasilitas terkunci", Build.massUpgrade(many, "ac"), "level")
+check("massal fasilitas palsu", Build.massUpgrade(many, "kolam"), "invalid")
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

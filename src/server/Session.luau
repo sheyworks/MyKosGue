@@ -9,6 +9,7 @@ local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local PlotBuilder = require("./PlotBuilder")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Economy = require(ReplicatedStorage.Shared.Rules.Economy)
+local Level = require(ReplicatedStorage.Shared.Rules.Level)
 local Loan = require(ReplicatedStorage.Shared.Rules.Loan)
 local Passport = require(ReplicatedStorage.Shared.Rules.Passport)
 local Business = require(ReplicatedStorage.Shared.Rules.Business)
@@ -145,6 +146,7 @@ function Session.push(player: Player, report: any?, stamps: { string }?)
 		stamps = stamps,
 		kosName = data.kosName,
 		closes = data.closes,
+		assets = Level.assets(data),
 		totalEarned = data.stats.totalEarned,
 	})
 end

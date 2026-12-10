@@ -9,6 +9,9 @@ local Economy = require(Shared.Config.Economy) :: any
 local Formulas = require(Shared.Formulas) :: any
 local Landmarks = require(Shared.Config.Landmarks) :: any
 local Levels = require(Shared.Config.Levels) :: any
+local Build = require(Shared.Rules.Build) :: any
+local Facilities = require(Shared.Config.Facilities) :: any
+local Level = require(Shared.Rules.Level) :: any
 
 local money = Formulas.formatRupiah
 local STAFF_ORDER = { "wifi", "cleaning", "parkiran", "penjaga", "satpam" }
@@ -23,7 +26,21 @@ local BUSINESS_ORDER = {
 	"coworking",
 }
 
+local FACILITY_ORDER = { "kasur", "lemari", "meja", "ac", "kamarMandi" }
+
 local Sections = {}
+
+-- Tombol berbiaya besar: tekan pertama menampilkan total, tekan kedua membeli.
+function Sections.confirm(kit: any, parent: Instance, caption: string, cost: number, run: () -> ())
+	local created: TextButton
+	created = kit.button(parent, caption, 260, function()
+		if created.Text == caption then
+			created.Text = `Yakin? Total {money(cost)}`
+		else
+			run()
+		end
+	end)
+end
 
 local function title(kit: any, text: string)
 	kit.label(kit.list, text, kit.next(), "Title")
@@ -41,6 +58,34 @@ local function action(kit: any, caption: string, remote: string, ...: any)
 end
 
 function Sections.building(kit: any, state: any)
+	title(kit, `{Level.title(state.level)} • Lv{state.level}`)
+	local target = Level.nextRequirement(state.level)
+	if target then
+		local need = Levels.requirements[target]
+		local floors = if state.floors >= need.floors then "✔" else "🔒"
+		local assets = if state.assets >= need.assets then "✔" else "🔒"
+		text(kit, `Syarat Lv{target}: {floors} {need.floors} lantai`)
+		text(kit, `{assets} aset {money(need.assets)} (sekarang {money(state.assets)})`)
+	end
+
+	title(kit, "Upgrade massal (semua kamar +1)")
+	local data = { level = state.level, buildings = { { rooms = state.rooms } } }
+	for _, id in FACILITY_ORDER do
+		local info = Facilities[id]
+		local cost = Build.massCost(data, id)
+		if state.level >= info.unlock and cost > 0 then
+			Sections.confirm(
+				kit,
+				kit.row(kit.list, kit.next()),
+				`{info.name} semua kamar`,
+				cost,
+				function()
+					kit.invoke("MassUpgrade", id)
+				end
+			)
+		end
+	end
+
 	title(kit, "Gedung")
 	local nextFloor = state.floors + 1
 	if state.floors >= Economy.maxFloors then

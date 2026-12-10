@@ -10,6 +10,8 @@ local Districts = require(Shared.Config.Districts) :: any
 local Economy = require(Shared.Config.Economy) :: any
 local Facilities = require(Shared.Config.Facilities) :: any
 local Formulas = require(Shared.Formulas) :: any
+local Build = require(Shared.Rules.Build) :: any
+local Level = require(Shared.Rules.Level) :: any
 local Landmarks = require(Shared.Config.Landmarks) :: any
 local Tenants = require(Shared.Config.Tenants) :: any
 local Palette = require(Shared.Palette) :: any
@@ -330,6 +332,19 @@ function draw(state: any) -- dideklarasikan di atas
 				end)
 			end
 		end
+		local data = { level = state.level, buildings = { { rooms = state.rooms } } }
+		local everything = Build.maxCost(data, room.id)
+		if everything > 0 then
+			Sections.confirm(
+				{ button = button },
+				actions,
+				"Maksimalkan kamar",
+				everything,
+				function()
+					invoke("MaximizeRoom", room.id)
+				end
+			)
+		end
 		for _, key in { "kasur", "lemari", "meja", "ac", "kamarMandi" } do
 			local facility = Facilities[key]
 			local level = room.facilities[key] or 0
@@ -375,6 +390,9 @@ local function showEvent(event: any)
 	end
 end
 
+local lastLevel: number? = nil
+local book: TextButton
+
 local function render(state: any)
 	lastState = state
 	draw(state)
@@ -387,6 +405,17 @@ local function render(state: any)
 		end
 		say(`Stempel baru: {table.concat(names, ", ")}`)
 	end
+	if lastLevel and state.level > lastLevel then
+		say(`Naik ke Lv{state.level}! Gelar: {Level.title(state.level)}`)
+	end
+	lastLevel = state.level
+	local waiting = #state.candidates
+	for _, room in state.rooms do
+		if room.tenant and room.tenant.debt > 0 then
+			waiting += 1
+		end
+	end
+	book.Text = if waiting > 0 then `📖 Buku Kos ({waiting})` else "📖 Buku Kos"
 	if state.report then
 		local r = state.report
 		reportText.Text = `Pemasukan {money(r.income)}\nListrik & air {money(r.utility)}`
@@ -478,13 +507,13 @@ local function buildUi()
 	})
 	make("UIListLayout", list, { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) })
 
-	local open = button(gui, "📖 Buku Kos", 140, function()
+	book = button(gui, "📖 Buku Kos", 140, function()
 		local show = not panel.Visible or focused ~= nil
 		focus(nil)
 		panel.Visible = show
 	end)
-	open.AnchorPoint = Vector2.new(1, 1)
-	open.Position = UDim2.new(1, -16, 1, -110)
+	book.AnchorPoint = Vector2.new(1, 1)
+	book.Position = UDim2.new(1, -16, 1, -110)
 
 	picker = window(UDim2.fromScale(0.9, 0.8))
 	make("UIListLayout", picker, {
