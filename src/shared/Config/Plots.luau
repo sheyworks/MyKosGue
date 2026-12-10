@@ -1,5 +1,5 @@
 --!strict
--- Posisi pusat plot (utara = -Z) mengikuti denah PRD. Kasar untuk greybox, dirapikan di tahap 7.
+-- Posisi pusat plot (utara = -Z) mengikuti denah PRD. Depan plot = +Z, jalannya di Config/City.
 
 local centers = {
 	{ district = "denpasar", x = 0, z = 0 },
