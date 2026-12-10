@@ -105,7 +105,7 @@ local function profileForm(gui: Instance): Frame
 		ZIndex = 4,
 	})
 	form:AddTag("Panel")
-	make("TextLabel", form, { Text = "Nama kos lo", Size = UDim2.new(1, 0, 0, 36) })
+	make("TextLabel", form, { Text = "Nama kos lo", Size = UDim2.new(1, 0, 0, 36) }):AddTag("Title")
 	local input = make("TextBox", form, {
 		Position = UDim2.fromOffset(20, 40),
 		Size = UDim2.new(1, -40, 0, 40),
@@ -161,8 +161,8 @@ function OnboardingController.start()
 	-- Tengah bawah: di antara joystick dan tombol lompat
 	local hint = make("TextLabel", gui, {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -8),
-		Size = UDim2.fromOffset(440, 40),
+		Position = UDim2.new(0.5, 0, 1, -72),
+		Size = UDim2.fromOffset(420, 36),
 		Visible = false,
 	})
 	hint:AddTag("Panel")

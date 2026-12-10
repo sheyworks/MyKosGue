@@ -50,6 +50,13 @@ local function text(kit: any, content: string)
 	kit.label(kit.list, content, kit.next())
 end
 
+-- Salinan kit yang menulis ke dalam satu kartu
+local function boxed(kit: any): any
+	local inner = table.clone(kit)
+	inner.list = kit.card(kit.list, kit.next())
+	return inner
+end
+
 local function action(kit: any, caption: string, remote: string, ...: any)
 	local args = table.pack(...)
 	kit.button(kit.row(kit.list, kit.next()), caption, 260, function()
@@ -100,16 +107,17 @@ function Sections.building(kit: any, state: any)
 	title(kit, "Staf & fasilitas bersama")
 	for _, id in STAFF_ORDER do
 		local info = Economy.staff[id]
+		local box = boxed(kit)
 		local detail = `{info.name} • {money(info.monthly)}/bulan`
 		if state.staff[id] then
-			text(kit, `✔ {detail}`)
-			action(kit, `Berhentikan {info.name}`, "FireStaff", id)
+			text(box, `✔ {detail}`)
+			action(box, `Berhentikan {info.name}`, "FireStaff", id)
 		elseif state.level < info.unlock then
-			text(kit, `🔒 {detail} • Lv{info.unlock}`)
+			text(box, `🔒 {detail} • Lv{info.unlock}`)
 		else
-			text(kit, detail)
+			text(box, detail)
 			local price = if info.price > 0 then ` • pasang {money(info.price)}` else ""
-			action(kit, `Sewa {info.name}{price}`, "HireStaff", id)
+			action(box, `Sewa {info.name}{price}`, "HireStaff", id)
 		end
 	end
 
@@ -136,20 +144,21 @@ function Sections.business(kit: any, state: any)
 	for _, id in BUSINESS_ORDER do
 		local info = Businesses.list[id]
 		local owned = state.businesses[id]
+		local box = boxed(kit)
 		if not owned then
 			text(
-				kit,
+				box,
 				`{info.name} • ±{money(info.income)}/bulan • rawat {money(info.upkeep)}`
 					.. ` • bangun {info.buildDays} hari`
 			)
-			action(kit, `Bangun • {money(info.capital)}`, "BuildBusiness", id)
+			action(box, `Bangun • {money(info.capital)}`, "BuildBusiness", id)
 		elseif owned.daysLeft > 0 then
-			text(kit, `🚧 {info.name} • selesai {owned.daysLeft} hari lagi`)
+			text(box, `🚧 {info.name} • selesai {owned.daysLeft} hari lagi`)
 		else
-			text(kit, `✔ {info.name} Lv{owned.level} • ±{money(owned.income)}/bulan`)
+			text(box, `✔ {info.name} Lv{owned.level} • ±{money(owned.income)}/bulan`)
 			if owned.level < Businesses.maxLevel then
 				local cost = money(Formulas.businessUpgradeCost(id, owned.level))
-				action(kit, `Upgrade {info.name} • {cost}`, "UpgradeBusiness", id)
+				action(box, `Upgrade {info.name} • {cost}`, "UpgradeBusiness", id)
 			end
 		end
 	end

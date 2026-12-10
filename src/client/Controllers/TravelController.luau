@@ -53,22 +53,18 @@ local function stopMenu(gui: ScreenGui): Frame
 end
 
 function TravelController.start()
-	local open = HudController.addButton("🏙 Kota", 130, function() end)
-	local gui = open.Parent :: ScreenGui
+	local open = HudController.addDock("🏙", "Kota", 4, function() end)
+	local gui = open:FindFirstAncestorOfClass("ScreenGui") :: ScreenGui
 	local toggleMap = CityMap.create(gui, function(plotId: string)
 		HudController.invoke("VisitPlot", plotId)
 	end)
-	open.AnchorPoint = Vector2.new(1, 1)
-	open.Position = UDim2.new(1, -164, 1, -110)
 	open.Activated:Connect(toggleMap)
 
-	local scooter = HudController.addButton("🛵 Skuter", 130, function()
+	local scooter = HudController.addDock("🛵", "Skuter", 5, function()
 		HudController.invoke("ToggleScooter")
 	end)
-	scooter.AnchorPoint = Vector2.new(1, 1)
-	scooter.Position = UDim2.new(1, -164, 1, -162)
 
-	-- Kolom ini dipakai pemilih lantai selama Mode Denah
+	-- Tidak dipakai selama Mode Denah
 	player:GetAttributeChangedSignal("Denah"):Connect(function()
 		local denah = player:GetAttribute("Denah") == true
 		open.Visible = not denah

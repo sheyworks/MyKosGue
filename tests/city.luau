@@ -243,5 +243,36 @@ for _, piece in dressing.parts do
 	end
 end
 
+-- Mode Kota: area kawasan dan pin landmark tidak saling menimpa
+local MapLayout = require("../src/shared/Rules/MapLayout")
+local zones = MapLayout.zones(Plots)
+check("5 kawasan di peta", #zones, 5)
+local pins = MapLayout.pins(Landmarks.list)
+check("10 pin landmark", #pins, 10)
+check("pin dinomori dari utara", pins[1].id, "pura_danau")
+local marks = {}
+for _, zone in zones do
+	table.insert(marks, { name = zone.district, x = zone.x, z = zone.z, w = zone.w, d = zone.d })
+end
+for _, pin in pins do
+	local size = MapLayout.pinRadius * 2
+	table.insert(marks, { name = pin.id, x = pin.x, z = pin.z, w = size, d = size })
+end
+for i, a in marks do
+	for j = i + 1, #marks do
+		check(`peta: {a.name} tidak menimpa {marks[j].name}`, overlap(a, marks[j]), false)
+	end
+end
+for _, plot in Plots do
+	for _, zone in zones do
+		if zone.district == plot.district then
+			check(
+				`{plot.id} di dalam area kawasannya`,
+				math.abs(plot.x - zone.x) < zone.w / 2,
+				true
+			)
+		end
+	end
+end
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

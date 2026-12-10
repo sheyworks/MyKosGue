@@ -36,7 +36,7 @@ function SocialController.start()
 		end
 	end)
 	like.AnchorPoint = Vector2.new(0.5, 1)
-	like.Position = UDim2.new(0.5, 0, 1, -56)
+	like.Position = UDim2.new(0.5, 0, 1, -116)
 	like.Visible = false
 	while true do
 		local id, owner = visiting()

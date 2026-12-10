@@ -53,7 +53,12 @@ local TABS = { "Kamar", "Gedung", "Usaha", "Keuangan", "Paspor" }
 local tab = "Kamar"
 
 local gui: ScreenGui
-local status: TextLabel
+local chips: { [string]: TextLabel } = {}
+local dock: Frame
+local statusBar: Frame
+local header: TextLabel
+local tabBar: Frame
+local tabButtons: { [string]: TextButton } = {}
 local toast: TextLabel
 local panel: Frame
 local list: ScrollingFrame
@@ -117,6 +122,33 @@ local function buildStyles(target: ScreenGui)
 	)
 	rule(".Title", { Font = Enum.Font.FredokaOne, TextSize = 22 })
 	rule("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0 })
+	-- Tombol sekunder: garis kayu jati di atas krem (GDD Visual)
+	rule("TextButton.Secondary", {
+		BackgroundColor3 = Palette.PanelKrem,
+		TextColor3 = Palette.KayuJati,
+	})
+	rule("TextButton.Secondary::UIStroke", {
+		Color = Palette.KayuJati,
+		Thickness = 2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+	-- Menimpa latar tembus pandang bawaan TextLabel (properti bernilai default tidak dianggap override)
+	rule("TextLabel.Solid", { BackgroundTransparency = 0 })
+	rule(".Card", { BackgroundColor3 = Palette.PutihKapur, BackgroundTransparency = 0 })
+	rule(".Card::UICorner", { CornerRadius = UDim.new(0, 12) })
+	rule(".Card::UIStroke", {
+		Color = Palette.BatuParas,
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+	rule(".Chip", {
+		BackgroundColor3 = Palette.PanelKrem,
+		BackgroundTransparency = 0,
+		TextSize = 15,
+		TextWrapped = false,
+	})
+	rule(".Chip::UICorner", { CornerRadius = UDim.new(0, 10) })
+	rule(".Chip::UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
 	make("StyleLink", target, { StyleSheet = sheet })
 end
 
@@ -139,8 +171,15 @@ local function invoke(name: string, ...: any): string
 	return result
 end
 
-local function button(parent: Instance, text: string, width: number, onClick: () -> ()): TextButton
-	local created = make("TextButton", parent, { Text = text, Size = UDim2.fromOffset(width, 44) })
+local function button(
+	parent: Instance,
+	text: string,
+	width: number,
+	onClick: () -> (),
+	tag: string?
+): TextButton
+	local created =
+		make("TextButton", parent, { Text = text, Size = UDim2.fromOffset(width, 44) }, tag)
 	created.Activated:Connect(onClick)
 	return created
 end
@@ -170,6 +209,45 @@ local function row(parent: Instance, order: number): Frame
 	return frame
 end
 
+local function card(parent: Instance, order: number): Frame
+	local frame = make("Frame", parent, {
+		LayoutOrder = order,
+		Size = UDim2.new(1, -8, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+	}, "Card")
+	make(
+		"UIListLayout",
+		frame,
+		{ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }
+	)
+	make("UIPadding", frame, {
+		PaddingTop = UDim.new(0, 8),
+		PaddingBottom = UDim.new(0, 8),
+		PaddingLeft = UDim.new(0, 10),
+		PaddingRight = UDim.new(0, 2),
+	})
+	return frame
+end
+
+-- Status selalu warna + ikon + teks (ramah buta warna)
+local STATUS_ICON: { [string]: string } =
+	{ Kosong = "○", Lancar = "✔", Telat = "⏰", Nunggak = "⚠" }
+
+local function badge(parent: Instance, order: number, kind: string, text: string)
+	make("TextLabel", parent, {
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(0, 28),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Text = `{STATUS_ICON[kind]} {text}`,
+		BackgroundColor3 = Palette.Status[kind],
+		TextColor3 = if kind == "Telat" or kind == "Kosong"
+			then Palette.Aspal
+			else Palette.PutihKapur,
+		Font = Enum.Font.BuilderSansBold,
+		TextSize = 15,
+	}, "Chip")
+end
+
 local HOLIDAYS = {
 	nyepi = "Hari Nyepi: kota hening",
 	pengerupukan = "Malam pengerupukan",
@@ -189,12 +267,25 @@ local function season(): string
 end
 
 function draw(state: any) -- dideklarasikan di atas
-	status.Text = `{money(state.cash)}  •  Lv{state.level} ({state.xp}/{state.xpToNext} XP)  •  Reputasi {state.reputation}`
-		.. `\nTanggal {ReplicatedStorage:GetAttribute("Day")}/{ReplicatedStorage:GetAttribute(
-			"Month"
-		)}`
-		.. `  •  Tutup buku {state.daysUntilClose} hari  •  Kotak sewa {money(state.rentBox)}`
-		.. `\n{season()}`
+	chips.cash.Text = `💰 {money(state.cash)}`
+	chips.level.Text = `⭐ Lv{state.level}  {state.xp}/{state.xpToNext} XP`
+	chips.reputation.Text = `❤ {state.reputation}`
+	chips.date.Text =
+		`📅 {ReplicatedStorage:GetAttribute("Day")}/{ReplicatedStorage:GetAttribute("Month")}`
+	chips.close.Text = `📒 Tutup buku {state.daysUntilClose} hari`
+	chips.rent.Text = `📦 Kotak sewa {money(state.rentBox)}`
+	chips.season.Text = season()
+	header.Text = if focused then `Kamar {focused}` else `Buku Kos  •  {money(state.cash)}`
+	tabBar.Visible = focused == nil
+	list.Position = UDim2.fromOffset(12, if focused then 60 else 112)
+	list.Size = UDim2.new(1, -24, 1, if focused then -70 else -122)
+	for name, item in tabButtons do
+		if name == tab then
+			CollectionService:RemoveTag(item, "Secondary")
+		else
+			CollectionService:AddTag(item, "Secondary")
+		end
+	end
 	picker.Visible = player:GetAttribute("PlotId") == nil
 
 	for _, child in list:GetChildren() do
@@ -209,18 +300,12 @@ function draw(state: any) -- dideklarasikan di atas
 	end
 
 	if not focused then
-		local tabs = row(list, nextOrder())
-		for _, name in TABS do
-			button(tabs, (if name == tab then "● " else "") .. name, 100, function()
-				tab = name
-				draw(lastState)
-			end)
-		end
 		local kit = {
 			list = list,
 			next = nextOrder,
 			label = label,
 			row = row,
+			card = card,
 			button = button,
 			invoke = invoke,
 		}
@@ -270,12 +355,14 @@ function draw(state: any) -- dideklarasikan di atas
 		end
 	end
 	for _, candidate in candidates do
+		local box = card(list, nextOrder())
 		label(
-			list,
-			`{candidate.job} • {candidate.trait} • budget {money(candidate.budget)}`,
-			nextOrder()
-		)
-		local actions = row(list, nextOrder())
+			box,
+			`<b>{candidate.job}</b>  •  {candidate.trait}  •  budget {money(candidate.budget)}`,
+			1
+		).RichText =
+			true
+		local actions = row(box, 2)
 		for _, room in rooms do
 			if not room.tenant and room.price <= candidate.budget then
 				button(actions, `Terima di {room.id}`, 130, function()
@@ -283,32 +370,44 @@ function draw(state: any) -- dideklarasikan di atas
 				end)
 			end
 		end
-		button(actions, `Tukar ({Tenants.swapReputation} rep)`, 120, function()
+		button(actions, `Tukar ({Tenants.swapReputation} rep)`, 130, function()
 			invoke("SwapTenant", candidate.id)
-		end)
+		end, "Secondary")
 		button(actions, "Tolak", 80, function()
 			invoke("RejectTenant", candidate.id)
-		end)
+		end, "Secondary")
 	end
 
-	label(list, "Kamar", nextOrder(), "Title")
+	if not focused then
+		label(list, "Kamar", nextOrder(), "Title")
+	end
 	for _, room in rooms do
 		local tenant = room.tenant
-		local info = "○ Kosong"
-		if tenant and tenant.debt > 0 then
-			info = `⚠ {tenant.job} nunggak {money(tenant.debt)} • mood {tenant.mood}`
-		elseif tenant then
-			info = `✔ {tenant.job} • mood {tenant.mood}`
-		end
-		label(list, `Kamar {room.id} • sewa {money(room.price)}\n{info}`, nextOrder())
+		local box = card(list, nextOrder())
+		label(box, `<b>Kamar {room.id}</b>  •  sewa {money(room.price)}`, 1).RichText = true
+		local kind = Formulas.roomStatus(tenant)
+		badge(
+			box,
+			2,
+			kind,
+			if not tenant
+				then "Kosong"
+				elseif tenant.debt > 0 then `{tenant.job} nunggak {money(tenant.debt)}`
+				else `{tenant.job}  •  mood {tenant.mood}`
+		)
 
-		local actions = row(list, nextOrder())
+		local actions = row(box, 3)
+		if tenant and tenant.debt > 0 then
+			for _, method in { "halus", "tegas", "keras" } do
+				button(actions, `Tagih {method}`, 110, function()
+					invoke("CollectDebt", room.id, method)
+				end)
+			end
+		end
 		if tenant then
 			button(actions, `Ngobrol (akrab {tenant.closeness})`, 150, function()
 				invoke("ChatTenant", room.id)
-			end)
-		end
-		if tenant then
+			end, "Secondary")
 			local missed = tenant.missed or 0
 			local unlocked = missed >= Tenants.evictAfterMissed
 			local evict: TextButton
@@ -323,22 +422,18 @@ function draw(state: any) -- dideklarasikan di atas
 						return
 					end
 					invoke("EvictTenant", room.id)
-				end
+				end,
+				"Secondary"
 			)
 		end
-		if tenant and tenant.debt > 0 then
-			for _, method in { "halus", "tegas", "keras" } do
-				button(actions, `Tagih {method}`, 110, function()
-					invoke("CollectDebt", room.id, method)
-				end)
-			end
-		end
+
+		local upgrades = row(box, 4)
 		local data = { level = state.level, buildings = { { rooms = state.rooms } } }
 		local everything = Build.maxCost(data, room.id)
 		if everything > 0 then
 			Sections.confirm(
 				{ button = button },
-				actions,
+				upgrades,
 				"Maksimalkan kamar",
 				everything,
 				function()
@@ -350,19 +445,19 @@ function draw(state: any) -- dideklarasikan di atas
 			local facility = Facilities[key]
 			local level = room.facilities[key] or 0
 			if state.level < facility.unlock then
-				label(actions, `🔒 {facility.name} Lv{facility.unlock}`, 0).Size =
+				label(upgrades, `🔒 {facility.name} Lv{facility.unlock}`, 0).Size =
 					UDim2.fromOffset(150, 44)
 			elseif level < Economy.maxFacilityLevel then
 				local cost = money(Formulas.facilityCost(key, level + 1))
-				button(actions, `{facility.name} {level + 1} • {cost}`, 150, function()
+				button(upgrades, `{facility.name} {level + 1} • {cost}`, 150, function()
 					invoke("UpgradeRoom", room.id, key)
-				end)
+				end, "Secondary")
 			end
 		end
 	end
 end
 
--- Kartu event di bawah layar; dibangun ulang hanya kalau kartunya berganti.
+-- Kartu event di kiri atas; dibangun ulang hanya kalau kartunya berganti.
 local function showEvent(event: any)
 	local id = event and event.id
 	if id == shownEvent then
@@ -416,7 +511,7 @@ local function render(state: any)
 			waiting += 1
 		end
 	end
-	book.Text = if waiting > 0 then `📖 Buku Kos ({waiting})` else "📖 Buku Kos"
+	book.Text = if waiting > 0 then `📖\nBuku ({waiting})` else "📖\nBuku Kos"
 	if state.report then
 		local r = state.report
 		reportText.Text = `Pemasukan {money(r.income)}\nListrik & air {money(r.utility)}`
@@ -462,33 +557,94 @@ local function window(size: UDim2): Frame
 	return frame
 end
 
+local function place(roomId: string?)
+	panel.AnchorPoint = Vector2.new(if roomId then 0 else 0.5, 0)
+	panel.Position = if roomId then UDim2.fromOffset(8, 8) else UDim2.new(0.5, 0, 0, 8)
+	panel.Size = if roomId then UDim2.new(0.42, 0, 1, -84) else UDim2.new(0.92, 0, 1, -16)
+end
+
+-- Buku penuh: menu & chip disembunyikan supaya isinya lebih tinggi di layar HP
+local function syncChrome()
+	local full = panel.Visible and focused == nil
+	dock.Visible = not full
+	statusBar.Visible = not full
+end
+
 -- roomId = kartu kamar di sisi kiri; nil = kembali ke panel penuh (tertutup)
 function focus(roomId: string?) -- dideklarasikan di atas
 	focused = roomId
-	panel.AnchorPoint = Vector2.new(if roomId then 0 else 0.5, 0.5)
-	panel.Position = if roomId then UDim2.new(0, 8, 0.55, 0) else UDim2.fromScale(0.5, 0.5)
-	panel.Size = if roomId then UDim2.fromScale(0.38, 0.7) else UDim2.fromScale(0.9, 0.7)
+	place(roomId)
 	panel.Visible = roomId ~= nil
+	syncChrome()
 	if lastState then
 		draw(lastState)
 	end
+end
+
+local function buildStatus()
+	statusBar = make("Frame", gui, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.fromScale(0.55, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+	})
+	make("UIListLayout", statusBar, {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Wraps = true,
+		Padding = UDim.new(0, 6),
+	})
+	for order, name in { "cash", "level", "reputation", "date", "close", "rent", "season" } do
+		chips[name] = make("TextLabel", statusBar, {
+			LayoutOrder = order,
+			Size = UDim2.fromOffset(0, 30),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Text = "…",
+		}, "Chip")
+	end
+end
+
+-- Satu deret menu di bawah tengah: bebas dari joystick (kiri) dan tombol lompat (kanan)
+local function dockButton(
+	icon: string,
+	name: string,
+	order: number,
+	onClick: () -> (),
+	tag: string?
+): TextButton
+	local created = button(dock, `{icon}\n{name}`, 84, onClick, tag)
+	created.Size = UDim2.fromOffset(84, 56)
+	created.TextSize = 15
+	created.LayoutOrder = order
+	return created
 end
 
 local function buildUi()
 	gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
 		Name = "Hud",
 		ResetOnSpawn = false,
+		-- Jendela HUD menutupi joystick & tombol lompat, bukan sebaliknya
+		DisplayOrder = 1,
 		-- Instance.new default-nya Global: isi panel ber-ZIndex tinggi tertutup latarnya sendiri
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
 	buildStyles(gui)
 
-	status = make("TextLabel", gui, {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, 8),
-		Size = UDim2.new(0.5, 0, 0, 78),
-		Text = "Memuat data...",
-	}, "Panel")
+	buildStatus()
+	dock = make("Frame", gui, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -8),
+		Size = UDim2.fromOffset(0, 56),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+	})
+	make("UIListLayout", dock, {
+		FillDirection = Enum.FillDirection.Horizontal,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 8),
+	})
 
 	toast = make("TextLabel", gui, {
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -499,26 +655,72 @@ local function buildUi()
 	}, "Panel")
 
 	panel = window(UDim2.fromScale(0.9, 0.7))
+	panel.ZIndex = 2
+	place(nil)
+	header = make("TextLabel", panel, {
+		Position = UDim2.fromOffset(16, 8),
+		Size = UDim2.new(1, -80, 0, 40),
+		Text = "Buku Kos",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, "Title")
+	local shut = button(panel, "X", 44, function()
+		focus(nil)
+	end, "Secondary")
+	shut.AnchorPoint = Vector2.new(1, 0)
+	shut.Position = UDim2.new(1, -8, 0, 6)
+	make("Frame", panel, {
+		Position = UDim2.fromOffset(12, 54),
+		Size = UDim2.new(1, -24, 0, 2),
+		BackgroundColor3 = Palette.EmasPrada,
+		BorderSizePixel = 0,
+	})
+	tabBar = make("Frame", panel, {
+		Position = UDim2.fromOffset(12, 62),
+		Size = UDim2.new(1, -24, 0, 44),
+		BackgroundTransparency = 1,
+	})
+	make("UIListLayout", tabBar, {
+		FillDirection = Enum.FillDirection.Horizontal,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 6),
+	})
+	for order, name in TABS do
+		local item = button(tabBar, name, 0, function()
+			tab = name
+			if lastState then
+				draw(lastState)
+			end
+		end)
+		item.Size = UDim2.new(1 / #TABS, -5, 1, 0)
+		item.TextSize = 15
+		item.LayoutOrder = order
+		tabButtons[name] = item
+	end
 	list = make("ScrollingFrame", panel, {
-		Position = UDim2.fromOffset(12, 12),
-		Size = UDim2.new(1, -24, 1, -24),
+		Position = UDim2.fromOffset(12, 112),
+		Size = UDim2.new(1, -24, 1, -122),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 8,
 	})
 	make("UIListLayout", list, { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) })
 
-	book = button(gui, "📖 Buku Kos", 140, function()
+	-- Garis tepi kartu paling kiri tidak terpotong
+	make("UIPadding", list, { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) })
+
+	book = dockButton("📖", "Buku Kos", 1, function()
 		local show = not panel.Visible or focused ~= nil
 		focus(nil)
 		panel.Visible = show
 	end)
-	book.AnchorPoint = Vector2.new(1, 1)
-	book.Position = UDim2.new(1, -16, 1, -110)
-
-	picker = window(UDim2.fromScale(0.9, 0.8))
+	-- Dua kolom supaya kelima kawasan muat di HP kecil (tinggi UI ±280 px)
+	picker = window(UDim2.new(0.92, 0, 1, -8))
+	picker.ZIndex = 3
 	make("UIListLayout", picker, {
+		FillDirection = Enum.FillDirection.Horizontal,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Wraps = true,
 		Padding = UDim.new(0, 6),
 	})
 	make(
@@ -531,7 +733,9 @@ local function buildUi()
 		local district = Districts[id]
 		local choice = make("TextButton", picker, {
 			Text = `{district.name} • sewa ×{district.rent} • lahan ×{district.land}\n{district.tenants}`,
-			Size = UDim2.new(1, -16, 0, 56),
+			Size = UDim2.new(0.5, -10, 0, 52),
+			TextSize = 15,
+			TextWrapped = true,
 		})
 		choice.Activated:Connect(function()
 			chooseDistrict(id, false)
@@ -540,7 +744,7 @@ local function buildUi()
 
 	eventCard = make("Frame", gui, {
 		-- Kiri atas: bawah kiri dipakai joystick HP
-		Position = UDim2.fromOffset(8, 72),
+		Position = UDim2.fromOffset(8, 84),
 		Size = UDim2.fromOffset(410, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = false,
@@ -560,6 +764,7 @@ local function buildUi()
 	-- Sembunyikan kartu selama Buku Kos / kartu kamar terbuka
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		eventCard.Visible = shownEvent ~= nil and not panel.Visible
+		syncChrome()
 	end)
 
 	report = window(UDim2.fromOffset(320, 350))
@@ -590,8 +795,22 @@ function HudController.invoke(name: string, ...: any): string
 	return invoke(name, ...)
 end
 
-function HudController.addButton(text: string, width: number, onClick: () -> ()): TextButton
-	return button(gui, text, width, onClick)
+function HudController.addButton(
+	text: string,
+	width: number,
+	onClick: () -> (),
+	tag: string?
+): TextButton
+	return button(gui, text, width, onClick, tag)
+end
+
+function HudController.addDock(
+	icon: string,
+	name: string,
+	order: number,
+	onClick: () -> ()
+): TextButton
+	return dockButton(icon, name, order, onClick, "Secondary")
 end
 
 function HudController.start()

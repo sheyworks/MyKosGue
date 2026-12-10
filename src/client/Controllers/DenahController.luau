@@ -41,6 +41,7 @@ local shown: number? = 1 -- lantai yang dilihat; nil = tampilkan atap
 local floorButtons: { TextButton } = {}
 local cleanups: { () -> () } = {}
 local straighten: TextButton
+local open: TextButton
 
 local DenahController = {}
 
@@ -212,8 +213,13 @@ local function showFloorButtons(visible: boolean)
 		local floor = index - 1 -- 0 = atap
 		button.Visible = visible and floor <= floors
 		button.Position =
-			UDim2.new(1, -168, 1, -110 - (if floor == 0 then floors else floor - 1) * 52)
+			UDim2.new(1, -16, 1, -110 - (if floor == 0 then floors else floor - 1) * 52)
 		local selected = (floor == 0 and not shown) or floor == shown
+		if selected then
+			CollectionService:RemoveTag(button, "Secondary")
+		else
+			CollectionService:AddTag(button, "Secondary")
+		end
 		button.Text = (if selected then "● " else "")
 			.. (if floor == 0 then "Atap" else `L{floor}`)
 	end
@@ -257,6 +263,7 @@ local function exit()
 	showFloorButtons(false)
 	plot = nil
 	straighten.Visible = false
+	open.Text = "🗺\nDenah"
 	HudController.focus(nil)
 
 	local character = player.Character
@@ -290,6 +297,7 @@ local function enter()
 	applyView()
 	showFloorButtons(true)
 	straighten.Visible = true
+	open.Text = "🗺\nKeluar"
 
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
@@ -420,15 +428,11 @@ local function bindInput()
 end
 
 function DenahController.start()
-	local open = HudController.addButton("🗺 Denah (M)", 140, toggle)
-	open.AnchorPoint = Vector2.new(1, 1)
-	open.Position = UDim2.new(1, -16, 1, -162)
+	open = HudController.addDock("🗺", "Denah", 2, toggle)
 
-	straighten = HudController.addButton("Luruskan", 110, function()
+	straighten = HudController.addDock("🧭", "Luruskan", 3, function()
 		yaw = math.rad(math.floor(math.deg(yaw) / 45 + 0.5) * 45)
 	end)
-	straighten.AnchorPoint = Vector2.new(1, 1)
-	straighten.Position = UDim2.new(1, -16, 1, -214)
 	straighten.Visible = false
 
 	local context = Instance.new("InputContext")
