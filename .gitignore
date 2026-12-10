@@ -1,0 +1,14 @@
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+build/
+backups/
+
+Packages/
+ServerPackages/
+DevPackages/
+sourcemap.json
+roblox.yml
+
+Thumbs.db
