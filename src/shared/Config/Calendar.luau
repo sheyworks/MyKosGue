@@ -17,5 +17,6 @@ return table.freeze({
 	galunganMood = 5,
 	pengerupukanFoodIncome = 1.5,
 	pengerupukanMood = 10,
+	foodBusinesses = table.freeze({ warmindo = true, angkringan = true }),
 	rainyLaundryIncome = 1.25,
 })

@@ -45,12 +45,13 @@ function Tenant.arrive(
 	wait: number?,
 	waiting: number,
 	month: number,
-	rng: () -> number
+	rng: () -> number,
+	day: number?
 ): (number, any?)
 	local function interval(): number
 		return math.floor(rng() * Tenants.candidateDaysMax) + 1
 	end
-	local speed = (if data.adDays > 0 then 2 else 1) * Formulas.demand(data.district, month)
+	local speed = (if data.adDays > 0 then 2 else 1) * Formulas.demand(data.district, month, day)
 	local days = (wait or interval()) - speed
 	if days <= 0 and waiting < Tenants.maxCandidates then
 		return interval(), Tenant.roll(data, rng)

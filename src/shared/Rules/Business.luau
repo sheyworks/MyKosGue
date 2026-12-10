@@ -2,6 +2,7 @@
 -- Lahan & usaha. data.businesses = { { id, level, readyDay } }, satu usaha per jenis.
 
 local Config = require("../Config/Businesses")
+local Calendar = require("../Config/Calendar")
 local Districts = require("../Config/Districts")
 local Economy = require("../Config/Economy")
 local Formulas = require("../Formulas")
@@ -109,23 +110,25 @@ local function occupancy(data: any): number
 end
 
 -- Perkiraan pemasukan satu usaha per bulan.
-function Business.monthlyIncome(data: any, business: any, month: number): number
+function Business.monthlyIncome(data: any, business: any, month: number, day: number?): number
+	-- Galungan: sebagian orang pulang kampung
+	local home = Formulas.holiday(month, day) == "galungan"
 	return Formulas.businessIncome(
 		business.id,
 		business.level,
-		occupancy(data),
+		occupancy(data) * (if home then Calendar.galunganOccupancy else 1),
 		data.reputation,
-		Formulas.businessSeason(business.id, month),
+		Formulas.businessSeason(business.id, month, day),
 		data.district
 	)
 end
 
-function Business.dailyIncome(data: any, month: number): number
+function Business.dailyIncome(data: any, month: number, day: number?): number
 	local total = 0
 	for _, business in data.businesses do
 		if Business.ready(data, business) then
 			total += math.floor(
-				Business.monthlyIncome(data, business, month) / Economy.daysPerMonth + 0.5
+				Business.monthlyIncome(data, business, month, day) / Economy.daysPerMonth + 0.5
 			)
 		end
 	end

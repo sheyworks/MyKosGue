@@ -2,6 +2,7 @@
 -- Sewa harian, kotak sewa, dan tutup buku.
 
 local Businesses = require("../Config/Businesses")
+local Calendar = require("../Config/Calendar")
 local Config = require("../Config/Economy")
 local Levels = require("../Config/Levels")
 local Tenants = require("../Config/Tenants")
@@ -37,7 +38,18 @@ function Economy.collectBox(data: any): number
 	return amount
 end
 
-function Economy.tickDay(data: any, month: number, rng: () -> number)
+function Economy.tickDay(data: any, month: number, rng: () -> number, day: number?)
+	-- Mood hari raya diberikan sekali: awal Galungan, dan malam pengerupukan
+	local holiday = Formulas.holiday(month, day)
+	local bonus = if holiday == "galungan" and day == 1
+		then Calendar.galunganMood
+		elseif holiday == "pengerupukan" then Calendar.pengerupukanMood
+		else 0
+	if bonus > 0 then
+		eachOccupied(data, function(_, tenant)
+			tenant.mood = math.min(tenant.mood + bonus, 100)
+		end)
+	end
 	local season = Formulas.rentSeasonMultiplier(data.district, month)
 	local paid, daily = 0, 0
 	eachOccupied(data, function(room, tenant)
@@ -61,7 +73,7 @@ function Economy.tickDay(data: any, month: number, rng: () -> number)
 		end
 	end)
 
-	local business = Business.dailyIncome(data, month)
+	local business = Business.dailyIncome(data, month, day)
 	paid += business
 	daily += business
 

@@ -260,4 +260,56 @@ function CityLayout.build(
 	return groups
 end
 
+-- Penjor di tepi jalan, tampil saat Galungan. Bentuk greybox, PERLU REVIEW BUDAYA.
+function CityLayout.penjor(roadRects: { any }, plots: { any }, landmarks: { [string]: any }): Group
+	local function blocked(x: number, z: number): boolean
+		local function hit(cx: number, cz: number, w: number, d: number, margin: number): boolean
+			return math.abs(x - cx) <= w / 2 + margin and math.abs(z - cz) <= d / 2 + margin
+		end
+		for _, rect in roadRects do
+			if hit(rect.x, rect.z, rect.w, rect.d, 1) then
+				return true
+			end
+		end
+		for _, plot in plots do
+			if hit(plot.x, plot.z, 128, 128, 2) then
+				return true
+			end
+		end
+		for _, landmark in landmarks do
+			if hit(landmark.x, landmark.z, landmark.w, landmark.d, 30) then
+				return true
+			end
+		end
+		return false
+	end
+
+	local parts: { KosLayout.Part } = {}
+	for _, rect in roadRects do
+		local along = rect.w >= rect.d
+		local length = math.max(rect.w, rect.d)
+		for offset = -length / 2 + 40, length / 2 - 40, 96 do
+			local side = math.min(rect.w, rect.d) / 2 + 3
+			local x = if along then rect.x + offset else rect.x + side
+			local z = if along then rect.z + side else rect.z + offset
+			if not blocked(x, z) then
+				-- Ujungnya melengkung ke arah jalan
+				local dx, dz = if along then 0 else -1, if along then -1 else 0
+				for _, piece in
+					{
+						block("Bambu", x, 0, z, 0.8, 18, 0.8, "KayuJati", "Wood"),
+						block("Lengkung", x + dx, 18, z + dz, 0.6, 2, 0.6, "AlangAlang", "Wood"),
+						block("Ujung", x + dx * 2.5, 19, z + dz * 2.5, 0.5, 0.5, 0.5, "AlangAlang"),
+						block("Hiasan", x + dx * 3, 16, z + dz * 3, 0.8, 3, 0.8, "EmasPrada"),
+					}
+				do
+					piece.collide = false
+					table.insert(parts, piece)
+				end
+			end
+		end
+	end
+	return { name = "Penjor", parts = parts }
+end
+
 return CityLayout

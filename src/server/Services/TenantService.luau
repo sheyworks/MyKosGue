@@ -43,7 +43,14 @@ function TenantService.tick(player: Player, data: any, nyepi: boolean)
 		return
 	end
 	local month = ReplicatedStorage:GetAttribute("Month") :: number
-	local days, candidate = Tenant.arrive(data, waiting[player], #list(player), month, rng)
+	local days, candidate = Tenant.arrive(
+		data,
+		waiting[player],
+		#list(player),
+		month,
+		rng,
+		ReplicatedStorage:GetAttribute("Day") :: number
+	)
 	waiting[player] = days
 	if candidate then
 		table.insert(list(player), candidate)

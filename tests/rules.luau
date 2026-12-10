@@ -550,5 +550,35 @@ for index = 1, 6 do
 end
 check("10 stempel = papan edisi Bali", Passport.complete(traveler), true)
 
+-- Hari raya
+check("galungan 10 hari", Formulas.holiday(7, 10), "galungan")
+check("galungan selesai", Formulas.holiday(7, 11), nil)
+check("pengerupukan sehari sebelum Nyepi", Formulas.holiday(3, 14), "pengerupukan")
+check("nyepi", Formulas.holiday(3, 15), "nyepi")
+check("galungan calon 0,85x", Formulas.demand("denpasar", 7, 2), 0.85)
+check("pengerupukan warung 1,5x", Formulas.businessSeason("warmindo", 3, 14), 1.5)
+check("pengerupukan angkringan 1,5x", Formulas.businessSeason("angkringan", 3, 14), 1.5)
+check("pengerupukan bukan makanan", Formulas.businessSeason("parkir", 3, 14), 1)
+
+local feast = fresh()
+local guest = candidate(feast)
+Tenant.accept(feast, guest, "1-1")
+local mood = feast.tenants[guest.id].mood
+Economy.tickDay(feast, 7, always(0.99), 1)
+check("galungan mood +5 di hari pertama", feast.tenants[guest.id].mood, mood + 5)
+Economy.tickDay(feast, 7, always(0.99), 2)
+check("hari kedua tidak ditambah lagi", feast.tenants[guest.id].mood, mood + 5)
+Economy.tickDay(feast, 3, always(0.99), 14)
+check("pengerupukan mood +10", feast.tenants[guest.id].mood, mood + 15)
+feast.tenants[guest.id].mood = 99
+Economy.tickDay(feast, 3, always(0.99), 14)
+check("mood maksimal 100", feast.tenants[guest.id].mood, 100)
+
+local shop = fresh()
+Tenant.accept(shop, candidate(shop), "1-1")
+shop.businesses = { { id = "angkringan", level = 1, readyDay = 0 } }
+local normal = Business.dailyIncome(shop, 5, 2)
+check("galungan usaha ikut sepi", Business.dailyIncome(shop, 7, 2) < normal, true)
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

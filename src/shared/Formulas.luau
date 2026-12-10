@@ -107,16 +107,36 @@ function Formulas.businessUpgradeCost(business: string, currentLevel: number): n
 	return round(capital * Businesses.upgradeCostRate * currentLevel)
 end
 
-function Formulas.businessSeason(business: string, month: number): number
-	return if business == "laundry" and (Calendar.rainyMonths :: any)[month]
-		then Calendar.rainyLaundryIncome
+-- "nyepi" | "pengerupukan" | "galungan" | nil
+function Formulas.holiday(month: number, day: number?): string?
+	if not day then
+		return nil
+	elseif month == Calendar.nyepiMonth and day == Calendar.nyepiDay then
+		return "nyepi"
+	elseif month == Calendar.nyepiMonth and day == Calendar.nyepiDay - 1 then
+		return "pengerupukan"
+	elseif month == Calendar.galunganMonth and day <= Calendar.galunganDays then
+		return "galungan"
+	end
+	return nil
+end
+
+function Formulas.businessSeason(business: string, month: number, day: number?): number
+	if business == "laundry" and (Calendar.rainyMonths :: any)[month] then
+		return Calendar.rainyLaundryIncome
+	end
+	local feast = Formulas.holiday(month, day) == "pengerupukan"
+	return if feast and (Calendar.foodBusinesses :: any)[business]
+		then Calendar.pengerupukanFoodIncome
 		else 1
 end
 
 -- Pengali kedatangan calon penghuni.
-function Formulas.demand(district: string, month: number): number
+function Formulas.demand(district: string, month: number, day: number?): number
 	local quiet = district == "canggu" and not (Calendar.touristMonths :: any)[month]
-	return if quiet then Calendar.cangguOffSeasonOccupancy else 1
+	local home = Formulas.holiday(month, day) == "galungan"
+	return (if quiet then Calendar.cangguOffSeasonOccupancy else 1)
+		* (if home then Calendar.galunganOccupancy else 1)
 end
 
 -- Modal + semua upgrade satu usaha.

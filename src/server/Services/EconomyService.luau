@@ -28,7 +28,7 @@ local function newDay()
 	for _, player in Players:GetPlayers() do
 		local data = DataService.get(player)
 		if data and player:GetAttribute("PlotId") then
-			Economy.tickDay(data, month, rng)
+			Economy.tickDay(data, month, rng, ReplicatedStorage:GetAttribute("Day") :: number)
 			TenantService.tick(player, data, nyepi)
 			EventService.tick(player, data, nyepi)
 			local report = if Economy.closeDue(data) then Economy.close(data) else nil

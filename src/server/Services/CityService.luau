@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local City = require(ReplicatedStorage.Shared.Config.City)
 local Landmarks = require(ReplicatedStorage.Shared.Config.Landmarks)
 local Palette = require(ReplicatedStorage.Shared.Palette)
+local Plots = require(ReplicatedStorage.Shared.Config.Plots)
 local Travel = require(ReplicatedStorage.Shared.Rules.Travel)
 local CityLayout = require("../CityLayout")
 
@@ -28,6 +29,18 @@ local function label(part: BasePart, text: string, height: number, distance: num
 	gui.Parent = part
 end
 
+local function makePart(spec: any): Part
+	local part = Instance.new("Part")
+	part.Name = spec.name
+	part.Anchored = true
+	part.Size = Vector3.new(spec.size[1], spec.size[2], spec.size[3])
+	part.Position = Vector3.new(spec.pos[1], spec.pos[2], spec.pos[3])
+	part.Color = (Palette :: any)[spec.color]
+	part.Material = (Enum.Material :: any)[spec.material]
+	part.TopSurface = Enum.SurfaceType.Smooth
+	return part
+end
+
 function CityService.init()
 	local folder = Instance.new("Folder")
 	folder.Name = "City"
@@ -44,14 +57,7 @@ function CityService.init()
 			CollectionService:AddTag(model, "NoBuild")
 		end
 		for index, spec in group.parts do
-			local part = Instance.new("Part")
-			part.Name = spec.name
-			part.Anchored = true
-			part.Size = Vector3.new(spec.size[1], spec.size[2], spec.size[3])
-			part.Position = Vector3.new(spec.pos[1], spec.pos[2], spec.pos[3])
-			part.Color = (Palette :: any)[spec.color]
-			part.Material = (Enum.Material :: any)[spec.material]
-			part.TopSurface = Enum.SurfaceType.Smooth
+			local part = makePart(spec)
 			if spec.name == "PapanHalte" then
 				for _, stop in City.stops do
 					if stop.id == spec.roomId then
@@ -84,6 +90,22 @@ function CityService.init()
 		spawn.Anchored = true
 	end
 	folder.Parent = workspace
+
+	local layout = CityLayout.penjor(Travel.roadRects(), Plots :: any, Landmarks.list)
+	local penjor = Instance.new("Model")
+	penjor.Name = layout.name
+	for _, spec in layout.parts do
+		local part = makePart(spec)
+		part.CanCollide = false
+		part.Parent = penjor
+	end
+	local function celebrate()
+		penjor.Parent = if ReplicatedStorage:GetAttribute("Holiday") == "galungan"
+			then folder
+			else nil
+	end
+	ReplicatedStorage:GetAttributeChangedSignal("Holiday"):Connect(celebrate)
+	celebrate()
 end
 
 return CityService

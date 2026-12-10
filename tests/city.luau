@@ -151,5 +151,22 @@ for _, id in { "pura_karang", "pura_danau" } do
 	end
 end
 
+local penjor = CityLayout.penjor(roads, Plots, Landmarks.list)
+check("penjor cukup banyak", #penjor.parts > 60, true)
+for _, piece in penjor.parts do
+	if piece.name == "Bambu" then
+		local x, z = piece.pos[1], piece.pos[3]
+		check("penjor tidak di tengah jalan", Travel.onRoad(x, z), false)
+		for _, plot in plots do
+			check(
+				"penjor tidak di dalam plot",
+				overlap(plot, { x = x, z = z, w = 1, d = 1 }),
+				false
+			)
+		end
+		check("penjor tidak di area pura", Travel.inSacred(x, z), false)
+	end
+end
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

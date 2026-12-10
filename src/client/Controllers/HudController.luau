@@ -164,12 +164,31 @@ local function row(parent: Instance, order: number): Frame
 	return frame
 end
 
+local HOLIDAYS = {
+	nyepi = "Hari Nyepi: kota hening",
+	pengerupukan = "Malam pengerupukan",
+	galungan = "Galungan & Kuningan",
+}
+
+local function season(): string
+	local holiday = ReplicatedStorage:GetAttribute("Holiday")
+	if holiday then
+		return HOLIDAYS[holiday]
+	elseif ReplicatedStorage:GetAttribute("Tourist") then
+		return if ReplicatedStorage:GetAttribute("Rainy")
+			then "Hujan & ramai turis"
+			else "Musim turis"
+	end
+	return if ReplicatedStorage:GetAttribute("Rainy") then "Musim hujan" else "Kemarau"
+end
+
 function draw(state: any) -- dideklarasikan di atas
 	status.Text = `{money(state.cash)}  •  Lv{state.level} ({state.xp}/{state.xpToNext} XP)  •  Reputasi {state.reputation}`
 		.. `\nTanggal {ReplicatedStorage:GetAttribute("Day")}/{ReplicatedStorage:GetAttribute(
 			"Month"
 		)}`
 		.. `  •  Tutup buku {state.daysUntilClose} hari  •  Kotak sewa {money(state.rentBox)}`
+		.. `\n{season()}`
 	picker.Visible = player:GetAttribute("PlotId") == nil
 
 	for _, child in list:GetChildren() do
@@ -422,7 +441,7 @@ local function buildUi()
 	status = make("TextLabel", gui, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -8, 0, 8),
-		Size = UDim2.new(0.5, 0, 0, 60),
+		Size = UDim2.new(0.5, 0, 0, 78),
 		Text = "Memuat data...",
 	}, "Panel")
 
