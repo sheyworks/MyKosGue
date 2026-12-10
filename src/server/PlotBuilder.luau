@@ -38,6 +38,15 @@ function PlotBuilder.build(plotId: string, origin: Vector3, floors: number): Mod
 		for _, tag in spec.tags do
 			CollectionService:AddTag(part, tag)
 		end
+		if spec.name == "KotakSewa" then
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "AmbilSewa"
+			prompt.ActionText = "Ambil Sewa"
+			prompt.ObjectText = "Kotak Sewa"
+			prompt.MaxActivationDistance = 10
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = part
+		end
 		part.Parent = if table.find(spec.tags, "Roof") then roof else model
 	end
 

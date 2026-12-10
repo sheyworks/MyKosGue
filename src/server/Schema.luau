@@ -1,10 +1,19 @@
 --!strict
 -- Profil default dan migrasi. Ubah skema = naikkan VERSION + tambah MIGRATIONS[versiLama].
 
-local VERSION = 1
+local VERSION = 2
 
 type Migrations = { [number]: (any) -> () }
-local MIGRATIONS: Migrations = {}
+local MIGRATIONS: Migrations = {
+	-- Core loop: kotak sewa & hitungan tutup buku
+	[1] = function(data)
+		data.rentBox = 0
+		data.monthIncome = 0
+		data.daysPlayed = 0
+		data.nextTenantId = 1
+		data.closes = 0
+	end,
+}
 
 local Schema = {}
 
@@ -40,6 +49,11 @@ function Schema.template(economy: {
 		level = 1,
 		xp = 0,
 		daysSinceClose = 0,
+		daysPlayed = 0,
+		closes = 0,
+		rentBox = 0,
+		monthIncome = 0,
+		nextTenantId = 1,
 		buildings = { { id = "main", type = "kos", floors = 1, rooms = rooms } },
 		tenants = {},
 		businesses = {},

@@ -24,6 +24,8 @@ export type Tenant = {
 	mood: number,
 	closeness: number,
 	debt: number,
+	lateDays: number,
+	lastCollect: number,
 }
 
 export type Business = {
@@ -50,6 +52,11 @@ export type PlayerData = {
 	level: number,
 	xp: number,
 	daysSinceClose: number, -- tanggal & musim bersama, lihat TimeService
+	daysPlayed: number,
+	closes: number,
+	rentBox: number,
+	monthIncome: number,
+	nextTenantId: number,
 	buildings: { Building },
 	tenants: { [string]: Tenant },
 	businesses: { Business },

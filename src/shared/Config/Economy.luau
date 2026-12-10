@@ -10,6 +10,7 @@ return table.freeze({
 
 	secondsPerDay = 30,
 	daysPerMonth = 30,
+	firstMonthDays = 20, -- tutup buku pertama di menit ke-10 (PRD)
 
 	roomBasePrice = 400_000,
 	kosMultiplier = 1.0,

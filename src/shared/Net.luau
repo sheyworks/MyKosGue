@@ -9,6 +9,11 @@ local Net = {}
 Net.Remotes = table.freeze({
 	-- (district, terimaPlotCadangan) -> "ok" | "full" | "loading" | "invalid" | "limited"
 	RequestPlot = table.freeze({ "string", "boolean" }),
+	Sync = table.freeze({}), -- minta kiriman State
+	AcceptTenant = table.freeze({ "string", "string" }), -- calonId, roomId
+	RejectTenant = table.freeze({ "string" }), -- calonId
+	CollectDebt = table.freeze({ "string", "string" }), -- roomId, cara
+	UpgradeRoom = table.freeze({ "string", "string" }), -- roomId, fasilitas
 })
 
 function Net.validate(spec: { string }, ...: any): boolean
@@ -44,8 +49,7 @@ function Net.allow(bucket: Bucket, now: number): boolean
 	return true
 end
 
--- Server saja. Dipanggil sekali per remote.
-function Net.handle(name: string, handler: (Player, ...any) -> string)
+local function remotesFolder(): Instance
 	local replicated = game:GetService("ReplicatedStorage")
 	local folder = replicated:FindFirstChild("Remotes")
 	if not folder then
@@ -53,7 +57,20 @@ function Net.handle(name: string, handler: (Player, ...any) -> string)
 		folder.Name = "Remotes"
 		folder.Parent = replicated
 	end
+	return folder :: Instance
+end
 
+-- Server saja. Kiriman satu arah ke klien.
+function Net.event(name: string): RemoteEvent
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = remotesFolder()
+	return remote
+end
+
+-- Server saja. Dipanggil sekali per remote.
+function Net.handle(name: string, handler: (Player, ...any) -> string)
+	local folder = remotesFolder()
 	local spec = (Net.Remotes :: any)[name]
 	local buckets: { [Player]: Bucket } = {}
 	game:GetService("Players").PlayerRemoving:Connect(function(player)

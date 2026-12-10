@@ -1,0 +1,90 @@
+--!strict
+-- State per pemain yang tidak disimpan (calon penghuni), cek jarak, dan kiriman State.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Plots = require(ReplicatedStorage.Shared.Config.Plots)
+local Formulas = require(ReplicatedStorage.Shared.Formulas)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Economy = require(ReplicatedStorage.Shared.Rules.Economy)
+local DataService = require("./Services/DataService")
+
+local MAX_PLOT_DISTANCE = 80
+local HALF_PLOT = 64
+
+local stateEvent = Net.event("State")
+
+local Session = {}
+
+Session.candidates = {} :: { [Player]: { any } }
+
+Players.PlayerRemoving:Connect(function(player)
+	Session.candidates[player] = nil
+end)
+
+local function nearOwnPlot(player: Player): boolean
+	local character = player.Character
+	local plotId = player:GetAttribute("PlotId")
+	if not character or not plotId then
+		return false
+	end
+	local position = character:GetPivot().Position
+	for _, plot in Plots do
+		if plot.id == plotId then
+			local dx = math.max(math.abs(position.X - plot.x) - HALF_PLOT, 0)
+			local dz = math.max(math.abs(position.Z - plot.z) - HALF_PLOT, 0)
+			return Vector2.new(dx, dz).Magnitude <= MAX_PLOT_DISTANCE
+		end
+	end
+	return false
+end
+
+function Session.push(player: Player, report: any?)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	local rooms = {}
+	if data.district then
+		for _, room in data.buildings[1].rooms do
+			table.insert(rooms, {
+				id = room.id,
+				facilities = room.facilities,
+				price = Formulas.roomMarketPrice(room.facilities, data.district),
+				tenant = room.tenantId and data.tenants[room.tenantId],
+			})
+		end
+	end
+	stateEvent:FireClient(player, {
+		district = data.district,
+		cash = data.cash,
+		reputation = data.reputation,
+		level = data.level,
+		xp = data.xp,
+		xpToNext = Formulas.xpToNext(data.level),
+		rentBox = data.rentBox,
+		daysUntilClose = Economy.daysUntilClose(data),
+		rooms = rooms,
+		candidates = Session.candidates[player] or {},
+		report = report,
+	})
+end
+
+-- Pembungkus semua aksi kamar: data dimuat, punya plot, dan cukup dekat.
+function Session.action(name: string, run: (Player, any, ...any) -> string)
+	Net.handle(name, function(player: Player, ...: any): string
+		local data = DataService.get(player)
+		if not data then
+			return "loading"
+		end
+		if not nearOwnPlot(player) then
+			return "far"
+		end
+		local result = run(player, data, ...)
+		Session.push(player)
+		return result
+	end)
+end
+
+return Session

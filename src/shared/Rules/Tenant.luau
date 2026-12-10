@@ -1,0 +1,94 @@
+--!strict
+-- Calon penghuni, penerimaan, dan tagih hutang. `rng` mengembalikan angka [0, 1).
+
+local Economy = require("../Config/Economy")
+local Levels = require("../Config/Levels")
+local Tenants = require("../Config/Tenants")
+local Formulas = require("../Formulas")
+local Level = require("./Level")
+
+local Tenant = {}
+
+function Tenant.findRoom(data: any, roomId: string): any?
+	for _, building in data.buildings do
+		for _, room in building.rooms do
+			if room.id == roomId then
+				return room
+			end
+		end
+	end
+	return nil
+end
+
+local function pick(list: { string }, rng: () -> number): string
+	return list[math.floor(rng() * #list) + 1]
+end
+
+function Tenant.roll(data: any, rng: () -> number): any
+	local job = pick(Tenants.jobs, rng)
+	local range = (Tenants.budgets :: any)[job]
+	local steps = (range.max - range.min) / Tenants.budgetStep + 1
+	local id = `t{data.nextTenantId}`
+	data.nextTenantId += 1
+	return {
+		id = id,
+		job = job,
+		trait = pick(Tenants.traits, rng),
+		budget = range.min + math.floor(rng() * steps) * Tenants.budgetStep,
+	}
+end
+
+-- "ok" | "occupied" | "budget" | "invalid"
+function Tenant.accept(data: any, candidate: any, roomId: string): string
+	local room = Tenant.findRoom(data, roomId)
+	if not room or not data.district then
+		return "invalid"
+	end
+	if room.tenantId then
+		return "occupied"
+	end
+	if candidate.budget < Formulas.roomMarketPrice(room.facilities, data.district) then
+		return "budget"
+	end
+	room.tenantId = candidate.id
+	data.tenants[candidate.id] = {
+		id = candidate.id,
+		job = candidate.job,
+		trait = candidate.trait,
+		budget = candidate.budget,
+		mood = Economy.startMood,
+		closeness = 0,
+		debt = 0,
+		lateDays = 0,
+		lastCollect = -1,
+	}
+	Level.addXp(data, Levels.xp.newTenant)
+	return "ok"
+end
+
+-- "paid" | "refused" | "wait" (sudah ditagih hari ini) | "invalid"
+function Tenant.collectDebt(data: any, roomId: string, method: string, roll: number): string
+	local room = Tenant.findRoom(data, roomId)
+	local tenant = room and room.tenantId and data.tenants[room.tenantId]
+	local style = (Tenants.collect :: any)[method]
+	if not tenant or not style or tenant.debt <= 0 then
+		return "invalid"
+	end
+	if tenant.lastCollect == data.daysPlayed then
+		return "wait"
+	end
+	tenant.lastCollect = data.daysPlayed
+	tenant.mood = math.clamp(tenant.mood + style.mood, 0, 100)
+	data.reputation = math.clamp(data.reputation + style.reputation, 0, 100)
+	if roll >= style.chance then
+		return "refused"
+	end
+	data.cash += tenant.debt
+	data.monthIncome += tenant.debt
+	data.stats.totalEarned += tenant.debt
+	tenant.debt = 0
+	tenant.lateDays = 0
+	return "paid"
+end
+
+return Tenant

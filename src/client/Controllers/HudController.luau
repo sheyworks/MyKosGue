@@ -1,0 +1,342 @@
+--!strict
+-- UI dasar: status, pilih kawasan, panel Buku Kos, dan laporan tutup buku.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared") :: any
+local Districts = require(Shared.Config.Districts) :: any
+local Economy = require(Shared.Config.Economy) :: any
+local Facilities = require(Shared.Config.Facilities) :: any
+local Formulas = require(Shared.Formulas) :: any
+local Palette = require(Shared.Palette) :: any
+
+local player = Players.LocalPlayer
+local money = Formulas.formatRupiah
+
+local MESSAGES: { [string]: string } = {
+	far = "Dekati kos lo dulu",
+	budget = "Budget calon tidak cukup",
+	money = "Uang tidak cukup",
+	level = "Level belum cukup",
+	max = "Sudah level maksimum",
+	occupied = "Kamar sudah terisi",
+	wait = "Sudah ditagih hari ini",
+	paid = "Hutang lunas!",
+	refused = "Belum mau bayar",
+	full = "Kawasan ini penuh",
+	limited = "Pelan-pelan",
+}
+
+local gui: ScreenGui
+local status: TextLabel
+local toast: TextLabel
+local panel: Frame
+local list: ScrollingFrame
+local picker: Frame
+local report: Frame
+local reportText: TextLabel
+
+local remotes: Instance
+
+local function make(
+	className: string,
+	parent: Instance,
+	props: { [string]: any }?,
+	tag: string?
+): any
+	local instance = Instance.new(className) :: any
+	for key, value in props or {} do
+		instance[key] = value
+	end
+	if tag then
+		CollectionService:AddTag(instance, tag)
+	end
+	instance.Parent = parent
+	return instance
+end
+
+local function buildStyles(target: ScreenGui)
+	local sheet = make("StyleSheet", ReplicatedStorage, { Name = "HudStyle" })
+	local function rule(selector: string, props: { [string]: any })
+		local styleRule = make("StyleRule", sheet, { Selector = selector })
+		styleRule:SetProperties(props)
+	end
+	rule("TextLabel", {
+		Font = Enum.Font.BuilderSans,
+		TextSize = 18,
+		TextColor3 = Palette.Aspal,
+		BackgroundTransparency = 1,
+		TextWrapped = true,
+	})
+	rule("TextButton", {
+		Font = Enum.Font.BuilderSansBold,
+		TextSize = 17,
+		TextColor3 = Palette.PutihKapur,
+		BackgroundColor3 = Palette.OranyeSenja,
+		BorderSizePixel = 0,
+		TextWrapped = true,
+	})
+	rule("TextButton::UICorner", { CornerRadius = UDim.new(0, 10) })
+	rule(".Panel", { BackgroundColor3 = Palette.PanelKrem, BackgroundTransparency = 0 })
+	rule(".Panel::UICorner", { CornerRadius = UDim.new(0, 16) })
+	rule(
+		".Panel::UIStroke",
+		{ Color = Palette.EmasPrada, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }
+	)
+	rule(".Title", { Font = Enum.Font.FredokaOne, TextSize = 22 })
+	rule("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0 })
+	make("StyleLink", target, { StyleSheet = sheet })
+end
+
+local function say(text: string)
+	toast.Text = text
+	toast.Visible = true
+	task.delay(2.5, function()
+		if toast.Text == text then
+			toast.Visible = false
+		end
+	end)
+end
+
+local function invoke(name: string, ...: any): string
+	local remote = remotes:WaitForChild(name) :: RemoteFunction
+	local result = remote:InvokeServer(...)
+	if MESSAGES[result] then
+		say(MESSAGES[result])
+	end
+	return result
+end
+
+local function button(parent: Instance, text: string, width: number, onClick: () -> ()): TextButton
+	local created = make("TextButton", parent, { Text = text, Size = UDim2.fromOffset(width, 44) })
+	created.Activated:Connect(onClick)
+	return created
+end
+
+local function label(parent: Instance, text: string, order: number, tag: string?): TextLabel
+	return make("TextLabel", parent, {
+		Text = text,
+		LayoutOrder = order,
+		Size = UDim2.new(1, -8, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, tag)
+end
+
+local function row(parent: Instance, order: number): Frame
+	local frame = make("Frame", parent, {
+		LayoutOrder = order,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -8, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+	})
+	make("UIListLayout", frame, {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Wraps = true,
+		Padding = UDim.new(0, 6),
+	})
+	return frame
+end
+
+local function render(state: any)
+	status.Text = `{money(state.cash)}  •  Lv{state.level} ({state.xp}/{state.xpToNext} XP)  •  Reputasi {state.reputation}`
+		.. `\nTanggal {ReplicatedStorage:GetAttribute("Day")}/{ReplicatedStorage:GetAttribute(
+			"Month"
+		)}`
+		.. `  •  Tutup buku {state.daysUntilClose} hari  •  Kotak sewa {money(state.rentBox)}`
+	picker.Visible = player:GetAttribute("PlotId") == nil
+
+	for _, child in list:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+
+	label(list, "Calon Penghuni", nextOrder(), "Title")
+	if #state.candidates == 0 then
+		label(list, "Belum ada calon. Tunggu beberapa hari.", nextOrder())
+	end
+	for _, candidate in state.candidates do
+		label(
+			list,
+			`{candidate.job} • {candidate.trait} • budget {money(candidate.budget)}`,
+			nextOrder()
+		)
+		local actions = row(list, nextOrder())
+		for _, room in state.rooms do
+			if not room.tenant and room.price <= candidate.budget then
+				button(actions, `Terima di {room.id}`, 130, function()
+					invoke("AcceptTenant", candidate.id, room.id)
+				end)
+			end
+		end
+		button(actions, "Tolak", 80, function()
+			invoke("RejectTenant", candidate.id)
+		end)
+	end
+
+	label(list, "Kamar", nextOrder(), "Title")
+	for _, room in state.rooms do
+		local tenant = room.tenant
+		local info = "○ Kosong"
+		if tenant and tenant.debt > 0 then
+			info = `⚠ {tenant.job} nunggak {money(tenant.debt)} • mood {tenant.mood}`
+		elseif tenant then
+			info = `✔ {tenant.job} • mood {tenant.mood}`
+		end
+		label(list, `Kamar {room.id} • sewa {money(room.price)}\n{info}`, nextOrder())
+
+		local actions = row(list, nextOrder())
+		if tenant and tenant.debt > 0 then
+			for _, method in { "halus", "tegas", "keras" } do
+				button(actions, `Tagih {method}`, 110, function()
+					invoke("CollectDebt", room.id, method)
+				end)
+			end
+		end
+		for _, key in { "kasur", "lemari", "meja", "ac", "kamarMandi" } do
+			local facility = Facilities[key]
+			local level = room.facilities[key] or 0
+			if state.level < facility.unlock then
+				label(actions, `🔒 {facility.name} Lv{facility.unlock}`, 0).Size =
+					UDim2.fromOffset(150, 44)
+			elseif level < Economy.maxFacilityLevel then
+				local cost = money(Formulas.facilityCost(key, level + 1))
+				button(actions, `{facility.name} {level + 1} • {cost}`, 150, function()
+					invoke("UpgradeRoom", room.id, key)
+				end)
+			end
+		end
+	end
+
+	if state.report then
+		local r = state.report
+		reportText.Text = `Pemasukan {money(r.income)}\nListrik & air {money(r.utility)}`
+			.. `\nPerawatan {money(r.maintenance)}\nLaba {money(r.profit)}\nKas {money(r.cash)}`
+		report.Visible = true
+		if r.cash < 0 then
+			say("Awas, kas minus!")
+		end
+	end
+end
+
+local function chooseDistrict(district: string, acceptFallback: boolean)
+	local result = invoke("RequestPlot", district, acceptFallback)
+	if result == "ok" then
+		picker.Visible = false
+		invoke("Sync")
+	elseif result == "full" and not acceptFallback then
+		local confirm = make("TextButton", picker, {
+			Text = "Penuh. Pakai plot cadangan di kawasan lain?",
+			Size = UDim2.new(1, -16, 0, 44),
+		})
+		confirm.Activated:Connect(function()
+			confirm:Destroy()
+			chooseDistrict(district, true)
+		end)
+	end
+end
+
+local function window(size: UDim2): Frame
+	local frame = make("Frame", gui, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = size,
+		Visible = false,
+	}, "Panel")
+	make("UISizeConstraint", frame, { MaxSize = Vector2.new(560, 520) })
+	return frame
+end
+
+local function buildUi()
+	gui =
+		make("ScreenGui", player:WaitForChild("PlayerGui"), { Name = "Hud", ResetOnSpawn = false })
+	buildStyles(gui)
+
+	status = make("TextLabel", gui, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.new(0.5, 0, 0, 60),
+		Text = "Memuat data...",
+	}, "Panel")
+
+	toast = make("TextLabel", gui, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 80),
+		Size = UDim2.fromOffset(300, 44),
+		Visible = false,
+		ZIndex = 5,
+	}, "Panel")
+
+	panel = window(UDim2.fromScale(0.9, 0.7))
+	list = make("ScrollingFrame", panel, {
+		Position = UDim2.fromOffset(12, 12),
+		Size = UDim2.new(1, -24, 1, -24),
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 8,
+	})
+	make("UIListLayout", list, { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) })
+
+	local open = button(gui, "📖 Buku Kos", 140, function()
+		panel.Visible = not panel.Visible
+	end)
+	open.AnchorPoint = Vector2.new(1, 1)
+	open.Position = UDim2.new(1, -16, 1, -110)
+
+	picker = window(UDim2.fromScale(0.9, 0.8))
+	make("UIListLayout", picker, {
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 6),
+	})
+	make(
+		"TextLabel",
+		picker,
+		{ Text = "Pilih kawasan (sekali saja)", Size = UDim2.new(1, 0, 0, 36) },
+		"Title"
+	)
+	for _, id in { "denpasar", "kuta", "canggu", "ubud", "jimbaran" } do
+		local district = Districts[id]
+		local choice = make("TextButton", picker, {
+			Text = `{district.name} • sewa ×{district.rent} • lahan ×{district.land}\n{district.tenants}`,
+			Size = UDim2.new(1, -16, 0, 56),
+		})
+		choice.Activated:Connect(function()
+			chooseDistrict(id, false)
+		end)
+	end
+
+	report = window(UDim2.fromOffset(320, 260))
+	report.ZIndex = 3
+	make("TextLabel", report, { Text = "Tutup Buku", Size = UDim2.new(1, 0, 0, 40) }, "Title")
+	reportText = make("TextLabel", report, {
+		Position = UDim2.fromOffset(0, 44),
+		Size = UDim2.new(1, 0, 1, -104),
+	})
+	local closeButton = button(report, "Oke", 120, function()
+		report.Visible = false
+	end)
+	closeButton.AnchorPoint = Vector2.new(0.5, 1)
+	closeButton.Position = UDim2.new(0.5, 0, 1, -8)
+end
+
+local HudController = {}
+
+function HudController.start()
+	buildUi()
+	remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local state = remotes:WaitForChild("State") :: RemoteEvent
+	state.OnClientEvent:Connect(render)
+	while invoke("Sync") == "loading" do
+		task.wait(0.5)
+	end
+end
+
+return HudController
