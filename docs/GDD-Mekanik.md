@@ -299,7 +299,7 @@ Server otoritatif via DataStore (ProfileStore). Client hanya mengirim niat; serv
   "title": "Papi", "kosName": "Kos Barokah", "district": "denpasar", "passportStamps": [],
   "cash": 20000000, "gems": 0, "reputation": 50,
   "level": 1, "xp": 0,
-  "day": 1, "month": 1, "season": "hujan",
+  "daysSinceClose": 0,
   "buildings": [{ "id": "main", "type": "kos", "floors": 1, "rooms": [{ "id": "1-1", "facilities": {"kasur": 0}, "tenantId": null }] }],
   "tenants": {}, "businesses": [], "loans": [], "staff": {},
   "negativeMonths": 0, "rebirths": 0,
@@ -307,6 +307,7 @@ Server otoritatif via DataStore (ProfileStore). Client hanya mengirim niat; serv
 }
 ```
 
+- Tanggal, musim, dan event budaya memakai satu kalender bersama (tidak disimpan per pemain); tutup buku dihitung per pemain lewat `daysSinceClose` (keputusan 2026-12-10).
 - Autosave 60 detik + saat keluar + `BindToClose`; session lock.
 - `version` + migrasi untuk perubahan skema.
 - Offline dihitung di server saat join dari `lastOnline`, maks 8 jam, 50%, tanpa event.
