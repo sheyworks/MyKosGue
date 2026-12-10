@@ -4,6 +4,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Calendar = require(ReplicatedStorage.Shared.Config.Calendar)
 local City = require(ReplicatedStorage.Shared.Config.City)
 local Landmarks = require(ReplicatedStorage.Shared.Config.Landmarks)
 local Palette = require(ReplicatedStorage.Shared.Palette)
@@ -38,6 +39,17 @@ local function makePart(spec: any): Part
 	part.Color = (Palette :: any)[spec.color]
 	part.Material = (Enum.Material :: any)[spec.material]
 	part.TopSurface = Enum.SurfaceType.Smooth
+	if spec.shape == "Cylinder" then
+		-- Sumbu silinder Roblox mendatar (X); ditegakkan
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = Vector3.new(spec.size[2], spec.size[1], spec.size[3])
+		part.CFrame = CFrame.new(part.Position) * CFrame.Angles(0, 0, math.rad(90))
+	elseif spec.shape == "Ball" then
+		part.Shape = Enum.PartType.Ball
+	end
+	part.CanCollide = spec.collide
+	part.CanQuery = spec.collide
+	part.CastShadow = math.max(spec.size[1], spec.size[2], spec.size[3]) >= 2
 	return part
 end
 
@@ -91,6 +103,20 @@ function CityService.init()
 	end
 	folder.Parent = workspace
 
+	-- Sawah menguning di bulan panen
+	local function ripen()
+		local month = ReplicatedStorage:GetAttribute("Month")
+		local color = if month and (Calendar.harvestMonths :: any)[month]
+			then (Palette :: any).EmasPrada
+			else (Palette :: any).HijauSawah
+		for _, part in (folder :: any).sawah_subak:GetChildren() do
+			if part.Name == "Padi" then
+				part.Color = color
+			end
+		end
+	end
+	ReplicatedStorage:GetAttributeChangedSignal("Month"):Connect(ripen)
+	ripen()
 	local layout = CityLayout.penjor(Travel.roadRects(), Plots :: any, Landmarks.list)
 	local penjor = Instance.new("Model")
 	penjor.Name = layout.name

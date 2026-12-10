@@ -93,7 +93,7 @@ for _, group in groups do
 		byLandmark[group.landmark] = group
 	end
 end
-check("hemat part", parts < 800, true)
+check("hemat part", parts < 2500, true)
 for id, landmark in Landmarks.list do
 	local group = byLandmark[id]
 	check(`{id} punya model`, group ~= nil, true)
@@ -166,6 +166,55 @@ for _, piece in penjor.parts do
 		end
 		check("penjor tidak di area pura", Travel.inSacred(x, z), false)
 	end
+end
+
+-- Landmark berisi, tapi tetap ringan
+for id, group in byLandmark do
+	check(`{id} tidak polos`, #group.parts >= 35, true)
+	check(`{id} hemat`, #group.parts <= 300, true)
+	for _, part in group.parts do
+		check(
+			`{id} bentuk dikenal`,
+			part.shape == nil or part.shape == "Ball" or part.shape == "Cylinder",
+			true
+		)
+	end
+end
+local function count(id: string, name: string): number
+	local total = 0
+	for _, part in byLandmark[id].parts do
+		if part.name == name then
+			total += 1
+		end
+	end
+	return total
+end
+check("meru pura berundak ganjil", count("pura_karang", "Ijuk") % 2, 1)
+check("meru pura danau ganjil", count("pura_danau", "Ijuk") % 2, 1)
+check("sawah punya padi", count("sawah_subak", "Padi") >= 20, true)
+
+-- Pasar & bandara bisa dimasuki: lorong dari depan tidak terhalang
+local function blockedAt(id: string, x: number, z: number): boolean
+	for _, part in byLandmark[id].parts do
+		local bottom, top = part.pos[2] - part.size[2] / 2, part.pos[2] + part.size[2] / 2
+		if
+			part.collide
+			and math.abs(x - part.pos[1]) < part.size[1] / 2
+			and math.abs(z - part.pos[3]) < part.size[3] / 2
+			and bottom < 7
+			and top > 2.5
+		then
+			return true
+		end
+	end
+	return false
+end
+local pasar, bandara = Landmarks.list.pasar, Landmarks.list.bandara
+for z = pasar.z, pasar.z + pasar.d / 2 do
+	check("pintu pasar terbuka", blockedAt("pasar", pasar.x, z), false)
+end
+for z = bandara.z - 24, bandara.z + 6 do
+	check("pintu terminal terbuka", blockedAt("bandara", bandara.x - 40, z), false)
 end
 
 print(`{passed} lulus, {failed} gagal`)
