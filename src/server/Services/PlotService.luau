@@ -11,6 +11,9 @@ local DataService = require("./DataService")
 local PlotAssign = require("../PlotAssign")
 local PlotBuilder = require("../PlotBuilder")
 
+-- Di jalan depan Bandara Dewata, jadi skuter bisa langsung dipanggil
+local ARRIVAL = Vector3.new(6, 4, 400)
+
 local owners: { [string]: Player } = {}
 local models: { [Player]: Model } = {}
 
@@ -24,7 +27,12 @@ local function moveToPlot(player: Player, character: Model, front: Vector3)
 	end
 end
 
-local function claim(player: Player, district: string, allowFallback: boolean): boolean
+local function claim(
+	player: Player,
+	district: string,
+	allowFallback: boolean,
+	stay: boolean?
+): boolean
 	local plotId = PlotAssign.pick(Plots, owners, district, allowFallback)
 	local data = DataService.get(player)
 	if not plotId or not data then
@@ -42,7 +50,7 @@ local function claim(player: Player, district: string, allowFallback: boolean): 
 			player.CharacterAdded:Connect(function(character)
 				task.defer(moveToPlot, player, character, front)
 			end)
-			if player.Character then
+			if player.Character and not stay then
 				task.spawn(moveToPlot, player, player.Character, front)
 			end
 		end
@@ -62,11 +70,12 @@ local function request(player: Player, district: string, allowFallback: boolean)
 	if player:GetAttribute("PlotId") then
 		return "ok"
 	end
-	if not claim(player, district, allowFallback) then
+	if not claim(player, district, allowFallback, true) then
 		return "full"
 	end
 	data.district = district
 	player:SetAttribute("District", district)
+	player:SetAttribute("Arrival", true) -- klien menampilkan pemandu
 	return "ok"
 end
 
@@ -75,6 +84,16 @@ function PlotService.init()
 		if data.district then
 			player:SetAttribute("District", data.district)
 			claim(player, data.district, false)
+		else
+			local function land(character: Model)
+				if not data.district then
+					task.defer(moveToPlot, player, character, ARRIVAL)
+				end
+			end
+			player.CharacterAdded:Connect(land)
+			if player.Character then
+				land(player.Character)
+			end
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)

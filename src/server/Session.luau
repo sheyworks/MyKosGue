@@ -86,7 +86,7 @@ function Session.push(player: Player, report: any?, stamps: { string }?)
 	end
 
 	if model and model:IsA("Model") then
-		PlotBuilder.nameboard(model, data.kosName, Passport.complete(data))
+		PlotBuilder.nameboard(model, player:GetAttribute("KosName") or "", Passport.complete(data))
 	end
 
 	local rooms = {}
@@ -141,6 +141,9 @@ function Session.push(player: Player, report: any?, stamps: { string }?)
 		report = report,
 		passport = data.passportStamps,
 		stamps = stamps,
+		kosName = data.kosName,
+		closes = data.closes,
+		totalEarned = data.stats.totalEarned,
 	})
 end
 

@@ -580,5 +580,24 @@ shop.businesses = { { id = "angkringan", level = 1, readyDay = 0 } }
 local normal = Business.dailyIncome(shop, 5, 2)
 check("galungan usaha ikut sepi", Business.dailyIncome(shop, 7, 2) < normal, true)
 
+-- Onboarding
+local Onboarding = require("../src/shared/Rules/Onboarding")
+check("nama dirapikan", Onboarding.validName("  Kos Melati "), "Kos Melati")
+check("nama kependekan", Onboarding.validName("  ab "), nil)
+check("nama kepanjangan", Onboarding.validName(string.rep("a", 21)), nil)
+check("nama berbaris", Onboarding.validName("Kos\nMelati"), nil)
+check("teks rusak", Onboarding.validName("\xff\xff\xff"), nil)
+check("belum punya penghuni", Onboarding.step(0, 0, 0, 0), "tenant")
+check("sewa menunggu diambil", Onboarding.step(0, 1, 0, 5000), "collect")
+check("menunggu tutup buku", Onboarding.step(0, 1, 5000, 0), "close")
+check("selesai setelah tutup buku", Onboarding.step(1, 0, 0, 0), nil)
+local Plots = require("../src/shared/Config/Plots")
+local Landmarks = require("../src/shared/Config/Landmarks")
+for _, plot in Plots do
+	local id = Onboarding.landmarkFor(plot, Landmarks.list)
+	check(`{plot.id} dipandu lewat landmark non-pura`, Landmarks.list[id].sacred, nil)
+	check(`{plot.id} bukan lewat bandara`, id ~= "bandara", true)
+end
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")
