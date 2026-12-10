@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Plots = require(ReplicatedStorage.Shared.Config.Plots)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
+local PlotBuilder = require("./PlotBuilder")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Economy = require(ReplicatedStorage.Shared.Rules.Economy)
 local DataService = require("./Services/DataService")
@@ -45,6 +46,12 @@ function Session.push(player: Player, report: any?)
 	if not data then
 		return
 	end
+	local plots = workspace:FindFirstChild("Plots")
+	local model = plots and plots:FindFirstChild(player:GetAttribute("PlotId") or "")
+	if model and model:IsA("Model") then
+		PlotBuilder.furnish(model, data.buildings[1].rooms)
+	end
+
 	local rooms = {}
 	if data.district then
 		for _, room in data.buildings[1].rooms do

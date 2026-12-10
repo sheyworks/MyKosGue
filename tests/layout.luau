@@ -88,6 +88,33 @@ for _, box in hitboxes do
 	check(`masuk {box.roomId}`, blocked({ 0, box.pos[3] }, { box.pos[1], box.pos[3] }), nil)
 end
 
+-- Perabot & penghuni
+local full = { kasur = 5, lemari = 5, meja = 5, ac = 5, kamarMandi = 5 }
+check("kamar kosong tanpa isi", #KosLayout.furnish("1-1", {}, false), 0)
+check("penghuni punya badan & kepala", #KosLayout.furnish("1-1", {}, true), 2)
+check("tiap fasilitas muncul", #KosLayout.furnish("1-1", full, false), 5)
+local one = KosLayout.furnish("1-1", { kasur = 1 }, false)[1]
+local five = KosLayout.furnish("1-1", { kasur = 5 }, false)[1]
+check("level mengubah warna", one.color ~= five.color, true)
+check("level mengubah tinggi", five.size[2] > one.size[2], true)
+
+for _, box in hitboxes do
+	local items = KosLayout.furnish(box.roomId, full, true)
+	for _, item in items do
+		local inside = math.abs(item.pos[1] - box.pos[1]) + item.size[1] / 2 <= 9
+			and math.abs(item.pos[3] - box.pos[3]) + item.size[3] / 2 <= 8
+		check(`{box.roomId} {item.name} di dalam kamar`, inside, true)
+		table.insert(parts, item)
+	end
+end
+for _, box in hitboxes do
+	check(
+		`masuk {box.roomId} setelah diisi`,
+		blocked({ 0, box.pos[3] }, { box.pos[1], box.pos[3] }),
+		nil
+	)
+end
+
 -- Plot: di dalam peta dan berjarak ≥ 40 stud (PRD)
 for _, a in Plots do
 	check(`{a.id} dalam peta`, math.abs(a.x) + 64 <= 1024 and math.abs(a.z) + 64 <= 1024, true)

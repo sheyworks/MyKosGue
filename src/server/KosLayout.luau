@@ -64,7 +64,7 @@ function KosLayout.build(floors: number): { Part }
 				{ x, wallY, z },
 				"PutihKapur",
 				"SmoothPlastic",
-				if outer then { tag, "CutawayWall" } else { tag }
+				{ tag, "CutawayWall" }
 			)
 		end
 
@@ -127,6 +127,62 @@ function KosLayout.build(floors: number): { Part }
 		{ "Roof" }
 	)
 
+	return parts
+end
+
+-- Warna perabot per level 1–5
+local LEVEL_COLORS = { "KayuJati", "AlangAlang", "BiruLaut", "BataMerah", "EmasPrada" }
+
+-- Isi satu kamar: perabot yang sudah dibeli dan penghuninya. Jalur pintu ke tengah dibiarkan kosong.
+function KosLayout.furnish(
+	roomId: string,
+	facilities: { [string]: number },
+	occupied: boolean
+): { Part }
+	local floorText, indexText = roomId:match("^(%d+)-(%d+)$")
+	local floor, index = tonumber(floorText) :: number, tonumber(indexText) :: number
+	local side = if index % 2 == 1 then -1 else 1
+	local roomZ = if index <= 2 then 12 else -4
+	local base = GROUND + (floor - 1) * FLOOR_HEIGHT + 1
+
+	local parts: { Part } = {}
+	local function add(
+		name: string,
+		size: { number },
+		x: number,
+		y: number,
+		z: number,
+		color: string,
+		collide: boolean
+	)
+		table.insert(parts, {
+			name = name,
+			size = size,
+			pos = { side * x, base + y + size[2] / 2, roomZ + z },
+			color = color,
+			material = "SmoothPlastic",
+			collide = collide,
+			tags = { `Floor_{floor}` },
+		})
+	end
+
+	local function item(key: string, name: string, size: { number }, x: number, z: number)
+		local level = facilities[key] or 0
+		if level > 0 then
+			add(name, size, x, 0, z, LEVEL_COLORS[level], true)
+		end
+	end
+
+	item("kasur", "Kasur", { 4, 1 + 0.3 * (facilities.kasur or 0), 8 }, 21, -3.5)
+	item("lemari", "Lemari", { 3, 7, 4 }, 21.5, 5)
+	item("meja", "Meja", { 4, 2.5, 3 }, 15, 6)
+	item("ac", "AC", { 2, 4, 2 }, 22, 2)
+	item("kamarMandi", "KamarMandi", { 5, 3, 5 }, 10, -5)
+
+	if occupied then
+		add("Penghuni", { 2, 3, 1.5 }, 13, 0, 3, "OranyeSenja", false)
+		add("KepalaPenghuni", { 1.6, 1.6, 1.6 }, 13, 3, 3, "Pasir", false)
+	end
 	return parts
 end
 

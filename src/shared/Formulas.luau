@@ -135,4 +135,14 @@ function Formulas.gameDate(now: number)
 	}
 end
 
+-- Status overlay Mode Denah: telat 1–7 hari kuning, lebih dari itu merah (PRD).
+function Formulas.roomStatus(tenant: { debt: number, lateDays: number }?): string
+	if not tenant then
+		return "Kosong"
+	elseif tenant.debt <= 0 then
+		return "Lancar"
+	end
+	return if tenant.lateDays <= 7 then "Telat" else "Nunggak"
+end
+
 return table.freeze(Formulas)

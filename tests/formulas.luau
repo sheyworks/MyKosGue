@@ -68,5 +68,11 @@ check("listrik air", Formulas.utilityCost(3, 1), 350_000)
 check("perawatan", Formulas.maintenanceCost(100_000_000, 500_000, "denpasar"), 1_500_000)
 check("perawatan jimbaran", Formulas.maintenanceCost(100_000_000, 500_000, "jimbaran"), 1_650_000)
 
+-- Status kamar untuk overlay Mode Denah (PRD)
+check("status kosong", Formulas.roomStatus(nil), "Kosong")
+check("status lancar", Formulas.roomStatus({ debt = 0, lateDays = 0 }), "Lancar")
+check("status telat", Formulas.roomStatus({ debt = 1, lateDays = 7 }), "Telat")
+check("status nunggak", Formulas.roomStatus({ debt = 1, lateDays = 8 }), "Nunggak")
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

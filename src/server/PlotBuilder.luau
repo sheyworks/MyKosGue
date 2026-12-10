@@ -9,23 +9,68 @@ local KosLayout = require("./KosLayout")
 
 local PlotBuilder = {}
 
+local function makePart(spec: KosLayout.Part, origin: Vector3): Part
+	local part = Instance.new("Part")
+	part.Name = spec.name
+	part.Anchored = true
+	part.Size = Vector3.new(spec.size[1], spec.size[2], spec.size[3])
+	part.Position = origin + Vector3.new(spec.pos[1], spec.pos[2], spec.pos[3])
+	part.Color = (Palette :: any)[spec.color]
+	part.Material = (Enum.Material :: any)[spec.material]
+	part.CanCollide = spec.collide
+	for _, tag in spec.tags do
+		CollectionService:AddTag(part, tag)
+	end
+	return part
+end
+
+-- Dipanggil setiap State dikirim; bangun ulang hanya kalau isi kamar berubah.
+function PlotBuilder.furnish(model: Model, rooms: { any })
+	local origin = model:GetAttribute("Origin") :: Vector3
+	local signature = {}
+	for _, room in rooms do
+		local owned = {}
+		for key, level in room.facilities do
+			table.insert(owned, `{key}{level}`)
+		end
+		table.sort(owned)
+		table.insert(signature, `{room.id}:{table.concat(owned)}:{room.tenantId or ""}`)
+	end
+	local key = table.concat(signature, "|")
+	if model:GetAttribute("Isi") == key then
+		return
+	end
+	model:SetAttribute("Isi", key)
+
+	local old = model:FindFirstChild("Isi")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Isi"
+	for _, room in rooms do
+		for _, spec in KosLayout.furnish(room.id, room.facilities, room.tenantId ~= nil) do
+			local part = makePart(spec, origin)
+			if spec.name == "KepalaPenghuni" then
+				part.Shape = Enum.PartType.Ball
+			end
+			part.Parent = folder
+		end
+	end
+	folder.Parent = model
+end
+
 function PlotBuilder.build(plotId: string, origin: Vector3, floors: number): Model
 	local model = Instance.new("Model")
 	model.Name = plotId
+	model:SetAttribute("Origin", origin)
 	local roof = Instance.new("Model")
 	roof.Name = "Atap"
 	roof.Parent = model
 	CollectionService:AddTag(roof, "Roof")
 
 	for _, spec in KosLayout.build(floors) do
-		local part = Instance.new("Part")
-		part.Name = spec.name
-		part.Anchored = true
-		part.Size = Vector3.new(spec.size[1], spec.size[2], spec.size[3])
-		part.Position = origin + Vector3.new(spec.pos[1], spec.pos[2], spec.pos[3])
-		part.Color = (Palette :: any)[spec.color]
-		part.Material = (Enum.Material :: any)[spec.material]
-		part.CanCollide = spec.collide
+		local part = makePart(spec, origin)
 		if spec.invisible then
 			part.Transparency = 1
 			part.CanTouch = false
@@ -34,9 +79,6 @@ function PlotBuilder.build(plotId: string, origin: Vector3, floors: number): Mod
 		end
 		if spec.roomId then
 			part:SetAttribute("RoomId", spec.roomId)
-		end
-		for _, tag in spec.tags do
-			CollectionService:AddTag(part, tag)
 		end
 		if spec.name == "KotakSewa" then
 			local prompt = Instance.new("ProximityPrompt")

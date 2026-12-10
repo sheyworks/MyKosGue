@@ -67,7 +67,7 @@ src/client/Controllers/
   Zoom > 220 → Mode Kota (tinggi 900 stud).
 - Sembunyikan atap & lantai atas dengan `LocalTransparencyModifier` pada instance ber-tag `Roof` / `Floor_N` (CollectionService).
 - Pilih kamar: raycast ke `RoomHitbox`. Overlay: set warna `RoomTint` di klien dari status yang direplikasi server.
-- Kunci gerakan karakter via `ContextActionService` selama mode aktif; tutup otomatis saat mati/teleport.
+- Kunci gerakan karakter dengan meng-anchor `HumanoidRootPart` di klien selama mode aktif (ContextActionService sedang dipensiunkan Roblox); tutup otomatis saat mati/teleport.
 - Kontrol: HP (seret = geser, cubit = zoom, 2 jari = putar), PC (klik kanan seret = putar, scroll = zoom, WASD = geser, M = toggle).
 
 ## Data & save

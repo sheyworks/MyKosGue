@@ -39,6 +39,10 @@ local report: Frame
 local reportText: TextLabel
 
 local remotes: Instance
+local focus: (roomId: string?) -> ()
+
+local lastState: any = nil
+local focused: string? = nil -- kamar yang sedang dipilih di Mode Denah
 
 local function make(
 	className: string,
@@ -140,7 +144,7 @@ local function row(parent: Instance, order: number): Frame
 	return frame
 end
 
-local function render(state: any)
+local function draw(state: any)
 	status.Text = `{money(state.cash)}  •  Lv{state.level} ({state.xp}/{state.xpToNext} XP)  •  Reputasi {state.reputation}`
 		.. `\nTanggal {ReplicatedStorage:GetAttribute("Day")}/{ReplicatedStorage:GetAttribute(
 			"Month"
@@ -159,18 +163,35 @@ local function render(state: any)
 		return order
 	end
 
-	label(list, "Calon Penghuni", nextOrder(), "Title")
-	if #state.candidates == 0 then
-		label(list, "Belum ada calon. Tunggu beberapa hari.", nextOrder())
+	-- Kartu kamar: hanya kamar itu; calon ditampilkan kalau kamarnya kosong
+	local rooms, candidates = state.rooms, state.candidates
+	if focused then
+		rooms = {}
+		for _, room in state.rooms do
+			if room.id == focused then
+				table.insert(rooms, room)
+			end
+		end
+		if rooms[1] and rooms[1].tenant then
+			candidates = {}
+		end
 	end
-	for _, candidate in state.candidates do
+
+	local showCandidates = not focused or (rooms[1] ~= nil and not rooms[1].tenant)
+	if showCandidates then
+		label(list, "Calon Penghuni", nextOrder(), "Title")
+		if #candidates == 0 then
+			label(list, "Belum ada calon. Tunggu beberapa hari.", nextOrder())
+		end
+	end
+	for _, candidate in candidates do
 		label(
 			list,
 			`{candidate.job} • {candidate.trait} • budget {money(candidate.budget)}`,
 			nextOrder()
 		)
 		local actions = row(list, nextOrder())
-		for _, room in state.rooms do
+		for _, room in rooms do
 			if not room.tenant and room.price <= candidate.budget then
 				button(actions, `Terima di {room.id}`, 130, function()
 					invoke("AcceptTenant", candidate.id, room.id)
@@ -183,7 +204,7 @@ local function render(state: any)
 	end
 
 	label(list, "Kamar", nextOrder(), "Title")
-	for _, room in state.rooms do
+	for _, room in rooms do
 		local tenant = room.tenant
 		local info = "○ Kosong"
 		if tenant and tenant.debt > 0 then
@@ -215,7 +236,11 @@ local function render(state: any)
 			end
 		end
 	end
+end
 
+local function render(state: any)
+	lastState = state
+	draw(state)
 	if state.report then
 		local r = state.report
 		reportText.Text = `Pemasukan {money(r.income)}\nListrik & air {money(r.utility)}`
@@ -255,6 +280,18 @@ local function window(size: UDim2): Frame
 	return frame
 end
 
+-- roomId = kartu kamar di sisi kiri; nil = kembali ke panel penuh (tertutup)
+function focus(roomId: string?) -- dideklarasikan di atas
+	focused = roomId
+	panel.AnchorPoint = Vector2.new(if roomId then 0 else 0.5, 0.5)
+	panel.Position = if roomId then UDim2.new(0, 8, 0.55, 0) else UDim2.fromScale(0.5, 0.5)
+	panel.Size = if roomId then UDim2.fromScale(0.38, 0.7) else UDim2.fromScale(0.9, 0.7)
+	panel.Visible = roomId ~= nil
+	if lastState then
+		draw(lastState)
+	end
+end
+
 local function buildUi()
 	gui =
 		make("ScreenGui", player:WaitForChild("PlayerGui"), { Name = "Hud", ResetOnSpawn = false })
@@ -286,7 +323,9 @@ local function buildUi()
 	make("UIListLayout", list, { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) })
 
 	local open = button(gui, "📖 Buku Kos", 140, function()
-		panel.Visible = not panel.Visible
+		local show = not panel.Visible or focused ~= nil
+		focus(nil)
+		panel.Visible = show
 	end)
 	open.AnchorPoint = Vector2.new(1, 1)
 	open.Position = UDim2.new(1, -16, 1, -110)
@@ -329,8 +368,19 @@ end
 
 local HudController = {}
 
-function HudController.start()
+function HudController.init()
 	buildUi()
+end
+
+function HudController.focus(roomId: string?)
+	focus(roomId)
+end
+
+function HudController.addButton(text: string, width: number, onClick: () -> ()): TextButton
+	return button(gui, text, width, onClick)
+end
+
+function HudController.start()
 	remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local state = remotes:WaitForChild("State") :: RemoteEvent
 	state.OnClientEvent:Connect(render)

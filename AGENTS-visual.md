@@ -45,7 +45,7 @@ assets/models/
 | Tag `Floor_N` (N = 1–8) | Semua part satu lantai | DenahController (pemilih lantai) |
 | Tag `RoomHitbox` + atribut `RoomId` | Part tak terlihat seukuran kamar | Raycast tap kamar |
 | Tag `RoomTint` + atribut `RoomId` | Pelat datar tipis di lantai kamar, transparan default | Overlay status |
-| Tag `CutawayWall` | Dinding luar yang dipotong rendah di Mode Denah | DenahController |
+| Tag `CutawayWall` | Dinding luar & sekat kamar yang dipotong rendah di Mode Denah | DenahController |
 | Tag `NoBuild` | Area pura & sawah subak | BuildService |
 | Atribut `LandmarkId` | Root model landmark | PassportService |
 
