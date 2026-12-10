@@ -396,6 +396,13 @@ for _, part in KosLayout.build(2) do
 end
 check("lampu per kamar", lamps, 8)
 
+-- Hanya AC yang menempel dinding; mahkota lemari tidak boleh ikut turun
+for _, part in KosLayout.furnish("1-1", { lemari = 5, meja = 5, kasur = 5 }) do
+	if part.name ~= "AC" and part.name ~= "Kipas" and part.name ~= "Ventilasi" then
+		check(`{part.name} bukan barang dinding`, hasTag(part, "WallMount"), false)
+	end
+end
+
 -- Plot: di dalam peta dan berjarak ≥ 40 stud (PRD)
 for _, a in Plots do
 	check(`{a.id} dalam peta`, math.abs(a.x) + 64 <= 1024 and math.abs(a.z) + 64 <= 1024, true)

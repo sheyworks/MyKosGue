@@ -183,6 +183,7 @@ return function(roomId: string, facilities: { [string]: number }): { Shapes.Part
 
 	-- AC: kipas angin → kipas dinding → AC kecil → AC + remote
 	local air = facilities.ac or 0
+	local beforeAir = #parts
 	if air == 0 then
 		tube("Kipas", 22, 0, 1.8, 1.4, 0.25, "Aspal")
 		tube("Kipas", 22, 0.25, 1.8, 0.25, 3.4, "Aspal")
@@ -206,7 +207,8 @@ return function(roomId: string, facilities: { [string]: number }): { Shapes.Part
 	end
 
 	-- Barang dinding tinggi: diturunkan di Mode Denah supaya tidak melayang
-	for _, piece in parts do
+	for n = beforeAir + 1, #parts do
+		local piece = parts[n]
 		if piece.pos[2] - piece.size[2] / 2 >= ground + 7 then
 			table.insert(piece.tags, "WallMount")
 		end
