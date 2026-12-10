@@ -14,6 +14,7 @@ export type Part = {
 	invisible: boolean?,
 	shape: string?, -- "Cylinder" | "Ball"
 	alpha: number?, -- transparansi (kaca)
+	mesh: string?, -- ID aset MeshPart (Config/Meshes)
 }
 
 local Shapes = {}

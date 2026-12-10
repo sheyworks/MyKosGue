@@ -403,6 +403,61 @@ for _, part in KosLayout.furnish("1-1", { lemari = 5, meja = 5, kasur = 5 }) do
 	end
 end
 
+-- Mesh kit menempati ruang yang sama dengan part-nya (kalau data berubah, mesh harus dibangun ulang)
+local Meshes = require("../src/shared/Config/Meshes")
+local KosMesh = require("../src/server/KosMesh")
+local function bounds(list: { any }): { number }
+	local box = { math.huge, math.huge, math.huge, -math.huge, -math.huge, -math.huge }
+	for _, part in list do
+		for axis = 1, 3 do
+			box[axis] = math.min(box[axis], part.pos[axis] - part.size[axis] / 2)
+			box[axis + 3] = math.max(box[axis + 3], part.pos[axis] + part.size[axis] / 2)
+		end
+	end
+	return box
+end
+for _, roomId in { "1-1", "1-2", "2-3", "3-4" } do
+	for level = 0, 5 do
+		local facilities =
+			{ kasur = level, lemari = level, meja = level, ac = level, kamarMandi = level }
+		local parts = KosLayout.furnish(roomId, facilities)
+		local meshed = KosMesh(Meshes, roomId, facilities, parts)
+		local meshes, colliders, solid = {}, 0, 0
+		for _, part in meshed do
+			if part.mesh then
+				table.insert(meshes, part)
+				check(`{part.name} mesh tidak bertabrakan`, part.collide, false)
+				check(`{part.name} Floor`, hasTag(part, "Floor_" .. roomId:sub(1, 1)), true)
+			else
+				colliders += 1
+				check(`{part.name} balok tabrakan tak terlihat`, part.invisible, true)
+			end
+		end
+		for _, part in parts do
+			solid += if part.collide then 1 else 0
+		end
+		check(`{roomId} Lv{level} balok tabrakan utuh`, colliders, solid)
+		local expected, actual = bounds(parts), bounds(meshes)
+		for axis = 1, 6 do
+			check(
+				`{roomId} Lv{level} batas {axis} mesh = part`,
+				math.abs(expected[axis] - actual[axis]) < 0.25,
+				true
+			)
+		end
+	end
+end
+local missing = KosMesh(
+	Meshes,
+	"1-1",
+	{ kasur = 5 },
+	KosLayout.furnish("1-1", { kasur = 5 }),
+	function()
+		return false
+	end
+)
+check("mesh belum dimuat: tetap pakai part", missing[1].mesh, nil)
+
 -- Plot: di dalam peta dan berjarak ≥ 40 stud (PRD)
 for _, a in Plots do
 	check(`{a.id} dalam peta`, math.abs(a.x) + 64 <= 1024 and math.abs(a.z) + 64 <= 1024, true)

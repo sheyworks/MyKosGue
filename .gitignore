@@ -12,3 +12,6 @@ sourcemap.json
 roblox.yml
 
 Thumbs.db
+
+# Pratinjau mesh, dibuat ulang oleh assets/models/build_kit.py
+assets/models/kit/**/pratinjau.png

@@ -1,17 +1,77 @@
 --!strict
 -- Mengubah data KosLayout jadi Part di workspace.Plots.
 
+local AssetService = game:GetService("AssetService")
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Businesses = require(ReplicatedStorage.Shared.Config.Businesses)
+local Meshes = require(ReplicatedStorage.Shared.Config.Meshes)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Tenant = require(ReplicatedStorage.Shared.Rules.Tenant)
 local KosLayout = require("./KosLayout")
+local KosMesh = require("./KosMesh")
 
 local PlotBuilder = {}
+
+-- Mesh perabot dimuat di latar; sebelum siap (atau kalau gagal) kamar tetap memakai part.
+local templates: { [string]: MeshPart } = {}
+local loadedCount = 0
+for _, entry in Meshes.furniture :: any do
+	for _, id in { entry.kanan, entry.kiri } do
+		task.spawn(function()
+			local ok, result = pcall(function()
+				return AssetService:CreateMeshPartAsync(
+					Content.fromUri(`rbxassetid://{id}`),
+					{ CollisionFidelity = Enum.CollisionFidelity.Box }
+				)
+			end)
+			if ok then
+				templates[id] = result
+				loadedCount += 1
+			else
+				warn(`Mesh {id} gagal dimuat: {result}`)
+			end
+		end)
+	end
+end
+
+local function loaded(id: string): boolean
+	return templates[id] ~= nil
+end
+
+local function finish(part: BasePart, spec: KosLayout.Part)
+	part.CanCollide = spec.collide
+	part.CanQuery = spec.collide
+	part.CanTouch = false
+	part.CastShadow = math.max(spec.size[1], spec.size[2], spec.size[3]) >= 2
+	if spec.alpha then
+		part.Transparency = spec.alpha
+	end
+	if spec.invisible then
+		part.Transparency = 1
+		part.CastShadow = false
+	end
+	for _, tag in spec.tags do
+		CollectionService:AddTag(part, tag)
+	end
+end
+
+local function makeMesh(spec: KosLayout.Part, origin: Vector3): MeshPart
+	local part = templates[spec.mesh :: string]:Clone()
+	part.Name = spec.name
+	part.Anchored = true
+	part.Size = Vector3.new(spec.size[1], spec.size[2], spec.size[3])
+	-- Importer 3D Roblox memutar isi mesh 180 derajat; diputar balik di sini
+	part.CFrame = CFrame.new(origin + Vector3.new(spec.pos[1], spec.pos[2], spec.pos[3]))
+		* CFrame.Angles(0, math.pi, 0)
+	part.TextureID = `rbxassetid://{Meshes.texture}`
+	part.Material = Enum.Material.SmoothPlastic
+	finish(part, spec)
+	return part
+end
 
 local function makePart(spec: KosLayout.Part, origin: Vector3): Part
 	local part = Instance.new("Part")
@@ -30,16 +90,7 @@ local function makePart(spec: KosLayout.Part, origin: Vector3): Part
 	elseif spec.shape == "Ball" then
 		part.Shape = Enum.PartType.Ball
 	end
-	if spec.alpha then
-		part.Transparency = spec.alpha
-	end
-	part.CanCollide = spec.collide
-	part.CanQuery = spec.collide
-	part.CanTouch = false
-	part.CastShadow = math.max(spec.size[1], spec.size[2], spec.size[3]) >= 2
-	for _, tag in spec.tags do
-		CollectionService:AddTag(part, tag)
-	end
+	finish(part, spec)
 	return part
 end
 
@@ -73,7 +124,8 @@ function PlotBuilder.furnish(
 			})
 		end
 	end
-	local key = table.concat(signature, "|")
+	-- Jumlah mesh ikut dihitung: kamar dibangun ulang begitu mesh selesai dimuat
+	local key = `{table.concat(signature, "|")}|mesh{loadedCount}`
 	if model:GetAttribute("Isi") == key then
 		return
 	end
@@ -87,8 +139,12 @@ function PlotBuilder.furnish(
 	local folder = Instance.new("Folder")
 	folder.Name = "Isi"
 	for _, room in rooms do
-		for _, spec in KosLayout.furnish(room.id, room.facilities) do
-			makePart(spec, origin).Parent = folder
+		local parts = KosLayout.furnish(room.id, room.facilities)
+		for _, spec in KosMesh(Meshes, room.id, room.facilities, parts, loaded) do
+			local part: BasePart = if spec.mesh
+				then makeMesh(spec, origin)
+				else makePart(spec, origin)
+			part.Parent = folder
 		end
 	end
 	folder.Parent = model
