@@ -375,8 +375,12 @@ function focus(roomId: string?) -- dideklarasikan di atas
 end
 
 local function buildUi()
-	gui =
-		make("ScreenGui", player:WaitForChild("PlayerGui"), { Name = "Hud", ResetOnSpawn = false })
+	gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
+		Name = "Hud",
+		ResetOnSpawn = false,
+		-- Instance.new default-nya Global: isi panel ber-ZIndex tinggi tertutup latarnya sendiri
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	})
 	buildStyles(gui)
 
 	status = make("TextLabel", gui, {
