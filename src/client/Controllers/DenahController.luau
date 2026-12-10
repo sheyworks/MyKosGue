@@ -1,6 +1,6 @@
 --!strict
 -- Mode Denah: kamera dari atas, atap hilang, dinding dipotong, warna status, tap kamar.
--- shortcut: belum ada pemilih lantai & Mode Kota; tambahkan saat lantai 2 (tahap 6) dan kota (tahap 7).
+-- shortcut: belum ada Mode Kota, tambahkan bersama peta kota (tahap 7).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -22,6 +22,7 @@ local MIN_ZOOM, MAX_ZOOM = 40, 220
 local MIN_PITCH, MAX_PITCH = math.rad(55), math.rad(90)
 local TRANSITION = 0.6
 local CUT_HEIGHT = 3
+local FLOOR_HEIGHT = 14
 local ICONS: { [string]: string } =
 	{ Kosong = "○ Kosong", Lancar = "✔ Lancar", Telat = "⏰ Telat", Nunggak = "⚠ Nunggak" }
 
@@ -32,13 +33,17 @@ local center = Vector3.zero
 local pan = Vector3.zero
 local yaw, pitch, zoom = 0, math.rad(65), 80
 local rooms: { any } = {}
+local floors = 1
+local shown: number? = 1 -- lantai yang dilihat; nil = tampilkan atap
+local floorButtons: { TextButton } = {}
 local cleanups: { () -> () } = {}
 local straighten: TextButton
 
 local DenahController = {}
 
 local function cameraGoal(): CFrame
-	return CFrame.new(center + pan)
+	local height = Vector3.new(0, ((shown or floors) - 1) * FLOOR_HEIGHT, 0)
+	return CFrame.new(center + pan + height)
 		* CFrame.Angles(0, yaw, 0)
 		* CFrame.Angles(-pitch, 0, 0)
 		* CFrame.new(0, 0, zoom)
@@ -63,6 +68,16 @@ local function near(model: Model): boolean
 	return Vector2.new(dx, dz).Magnitude <= MAX_DISTANCE
 end
 
+local function floorOf(part: Instance): number?
+	for _, tag in CollectionService:GetTags(part) do
+		local floor = tag:match("^Floor_(%d+)$")
+		if floor then
+			return tonumber(floor)
+		end
+	end
+	return nil
+end
+
 local function paint()
 	local model = plot
 	if not model then
@@ -73,7 +88,11 @@ local function paint()
 		byId[room.id] = room
 	end
 	for _, part in model:GetChildren() do
-		if part:IsA("BasePart") and CollectionService:HasTag(part, "RoomTint") then
+		if
+			part:IsA("BasePart")
+			and CollectionService:HasTag(part, "RoomTint")
+			and floorOf(part) == shown
+		then
 			local room = byId[part:GetAttribute("RoomId")]
 			local status = Formulas.roomStatus(room and room.tenant)
 			part.Color = Palette.Status[status]
@@ -101,25 +120,26 @@ local function paint()
 	end
 end
 
--- Semua perubahan di sini lokal (klien) dan dikembalikan saat keluar.
-local function openRoof(model: Model)
+-- Semua perubahan di sini lokal (klien) dan dikembalikan lewat restore().
+local function restore()
+	for _, cleanup in cleanups do
+		cleanup()
+	end
+	table.clear(cleanups)
+end
+
+local function applyView()
+	local model = plot
+	if not model then
+		return
+	end
+	restore()
 	for _, part in model:GetDescendants() do
 		if not part:IsA("BasePart") then
 			continue
 		end
-		if part.Parent and CollectionService:HasTag(part.Parent, "Roof") then
-			part.LocalTransparencyModifier = 1
-			table.insert(cleanups, function()
-				part.LocalTransparencyModifier = 0
-			end)
-		elseif CollectionService:HasTag(part, "CutawayWall") then
-			local size, position = part.Size, part.Position
-			part.Size = Vector3.new(size.X, CUT_HEIGHT, size.Z)
-			part.Position = position - Vector3.new(0, (size.Y - CUT_HEIGHT) / 2, 0)
-			table.insert(cleanups, function()
-				part.Size, part.Position = size, position
-			end)
-		elseif CollectionService:HasTag(part, "RoomTint") then
+		local floor = floorOf(part)
+		if CollectionService:HasTag(part, "RoomTint") then
 			table.insert(cleanups, function()
 				part.Transparency = 1
 				local label = part:FindFirstChild("Ikon")
@@ -128,6 +148,43 @@ local function openRoof(model: Model)
 				end
 			end)
 		end
+		if not shown then
+			continue -- tampilkan atap: gedung utuh
+		end
+		local isRoof = part.Parent ~= nil and CollectionService:HasTag(part.Parent, "Roof")
+		-- Tangga di lantai yang dilihat dipotong setinggi dinding
+		local tallStep = floor == shown
+			and part.Name == "AnakTangga"
+			and part.Position.Y > center.Y + (shown - 1) * FLOOR_HEIGHT + CUT_HEIGHT
+		if isRoof or tallStep or (floor and floor > shown) then
+			part.LocalTransparencyModifier = 1
+		elseif floor and floor < shown then
+			part.LocalTransparencyModifier = 0.6
+		elseif floor and CollectionService:HasTag(part, "CutawayWall") then
+			local size, position = part.Size, part.Position
+			part.Size = Vector3.new(size.X, CUT_HEIGHT, size.Z)
+			part.Position = position - Vector3.new(0, (size.Y - CUT_HEIGHT) / 2, 0)
+			table.insert(cleanups, function()
+				part.Size, part.Position = size, position
+			end)
+		end
+		table.insert(cleanups, function()
+			part.LocalTransparencyModifier = 0
+		end)
+	end
+	paint()
+end
+
+-- Tombol: Atap, L{n} … L1
+local function showFloorButtons(visible: boolean)
+	for index, button in floorButtons do
+		local floor = index - 1 -- 0 = atap
+		button.Visible = visible and floor <= floors
+		button.Position =
+			UDim2.new(1, -168, 1, -110 - (if floor == 0 then floors else floor - 1) * 52)
+		local selected = (floor == 0 and not shown) or floor == shown
+		button.Text = (if selected then "● " else "")
+			.. (if floor == 0 then "Atap" else `L{floor}`)
 	end
 end
 
@@ -163,10 +220,8 @@ local function exit()
 	active = false
 	session += 1
 	RunService:UnbindFromRenderStep("Denah")
-	for _, cleanup in cleanups do
-		cleanup()
-	end
-	table.clear(cleanups)
+	restore()
+	showFloorButtons(false)
 	plot = nil
 	straighten.Visible = false
 	HudController.focus(nil)
@@ -195,8 +250,9 @@ local function enter()
 	pan, yaw, pitch, zoom = Vector3.zero, 0, math.rad(65), 80
 	root.Anchored = true
 	humanoid.Died:Once(exit)
-	openRoof(model)
-	paint()
+	shown = floors
+	applyView()
+	showFloorButtons(true)
 	straighten.Visible = true
 
 	local camera = workspace.CurrentCamera
@@ -230,7 +286,7 @@ local function tap(position: Vector2)
 	end
 	local hitboxes = {}
 	for _, part in model:GetChildren() do
-		if CollectionService:HasTag(part, "RoomHitbox") then
+		if CollectionService:HasTag(part, "RoomHitbox") and floorOf(part) == shown then
 			table.insert(hitboxes, part)
 		end
 	end
@@ -341,6 +397,18 @@ function DenahController.start()
 	action.Pressed:Connect(toggle)
 	context.Parent = ReplicatedStorage
 
+	for floor = 0, 4 do
+		local button: TextButton
+		button = HudController.addButton("", 70, function()
+			shown = if floor == 0 then nil else floor
+			applyView()
+			showFloorButtons(true)
+		end)
+		button.AnchorPoint = Vector2.new(1, 1)
+		button.Visible = false
+		floorButtons[floor + 1] = button
+	end
+
 	bindInput()
 	player.CharacterRemoving:Connect(exit)
 
@@ -348,9 +416,15 @@ function DenahController.start()
 	local state = remotes:WaitForChild("State") :: RemoteEvent
 	state.OnClientEvent:Connect(function(newState)
 		rooms = newState.rooms
+		local built = newState.floors ~= floors
+		floors = newState.floors
 		if active then
-			-- Perabot dibangun ulang server; warna status ikut data terbaru
-			paint()
+			-- Server bisa membangun ulang perabot atau seluruh gedung: terapkan lagi tampilannya
+			if built then
+				shown = floors
+			end
+			applyView()
+			showFloorButtons(true)
 		end
 	end)
 end

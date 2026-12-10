@@ -1,19 +1,20 @@
 --!strict
 -- XP, level, dan syarat naik level.
 
-local Economy = require("../Config/Economy")
 local Levels = require("../Config/Levels")
 local Formulas = require("../Formulas")
 
 local Level = {}
 
--- shortcut: nilai bangunan = Rp15 jt per lantai; GDD belum mendefinisikannya.
+-- Nilai bangunan = total harga semua lantainya (GDD belum mendefinisikan).
 function Level.buildingValue(data: any): number
-	local floors = 0
+	local value = 0
 	for _, building in data.buildings do
-		floors += building.floors
+		for floor = 1, building.floors do
+			value += Formulas.floorCost(floor)
+		end
 	end
-	return floors * Economy.floorBaseCost
+	return value
 end
 
 local function meets(data: any, level: number): boolean

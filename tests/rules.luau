@@ -2,6 +2,7 @@
 local Build = require("../src/shared/Rules/Build")
 local Economy = require("../src/shared/Rules/Economy")
 local EconomyConfig = require("../src/shared/Config/Economy")
+local Formulas = require("../src/shared/Formulas")
 local Level = require("../src/shared/Rules/Level")
 local Tenant = require("../src/shared/Rules/Tenant")
 local Schema = require("../src/server/Schema")
@@ -119,6 +120,29 @@ check("uang kurang", Build.upgrade(build, "1-1", "meja"), "money")
 build.cash = 100_000_000
 build.buildings[1].rooms[1].facilities.kasur = 5
 check("level maksimum", Build.upgrade(build, "1-1", "kasur"), "max")
+
+-- Bangun lantai
+local tower = fresh()
+tower.cash = 500_000_000
+check("lantai 2 butuh Lv5", Build.addFloor(tower), "level")
+tower.level = 5
+check("bangun lantai 2", Build.addFloor(tower), "ok")
+check("biaya lantai 2", tower.cash, 500_000_000 - 22_500_000)
+check("jumlah lantai", tower.buildings[1].floors, 2)
+check("kamar jadi 8", #tower.buildings[1].rooms, 8)
+check("id kamar lantai 2", tower.buildings[1].rooms[5].id, "2-1")
+check("xp lantai baru", tower.xp + Formulas.xpToNext(5) * (tower.level - 5), 150)
+check("lantai 3 butuh Lv8", Build.addFloor(tower), "level")
+tower.level = 12
+tower.cash = 0
+check("uang kurang", Build.addFloor(tower), "money")
+tower.cash = 500_000_000
+Build.addFloor(tower)
+check("bangun lantai 4", Build.addFloor(tower), "ok")
+check("maksimal 4 lantai", Build.addFloor(tower), "max")
+check("kamar jadi 16", #tower.buildings[1].rooms, 16)
+check("nilai bangunan = total biaya lantai", Level.buildingValue(tower), 121_875_000)
+check("penghuni bisa di lantai 4", Tenant.accept(tower, candidate(tower), "4-4"), "ok")
 
 -- Level
 local up = fresh()

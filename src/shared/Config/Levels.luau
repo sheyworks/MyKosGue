@@ -26,10 +26,14 @@ return table.freeze({
 		[20] = "Juragan Kota",
 	}),
 
+	-- Level yang membuka tiap lantai
+	floorUnlocks = table.freeze({ [2] = 5, [3] = 8, [4] = 12 }),
+
 	-- Syarat untuk naik ke level tersebut.
 	requirements = table.freeze({
 		[8] = table.freeze({ floors = 2, assets = 170_000_000 }),
 		[12] = table.freeze({ floors = 3, assets = 230_000_000 }),
-		-- shortcut: syarat Lv20 butuh gedung kedua (pasca-MVP), isi setelah diputuskan
+		-- GDD: "gedung kedua 1 lantai", diganti 4 lantai untuk MVP (diputuskan 2026-12-10)
+		[20] = table.freeze({ floors = 4, assets = 460_000_000 }),
 	}),
 })

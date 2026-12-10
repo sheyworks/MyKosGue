@@ -18,6 +18,8 @@ local GROUND = 0.4
 local FLOOR_HEIGHT = 14
 local WALL_HEIGHT = 13 -- di atas pelat lantai setebal 1
 local DOOR = 5
+local STEPS, STEP_RUN, STAIR_X = 14, 1.3, 2 -- naik 1 stud per anak tangga
+local STAIR_END = STAIR_X + STEPS * STEP_RUN
 
 local KosLayout = {}
 
@@ -68,7 +70,30 @@ function KosLayout.build(floors: number): { Part }
 			)
 		end
 
-		add("Lantai", { 48, 1, 40 }, { 0, base + 0.5, 0 }, "BatuParas", "Slate", { tag })
+		local function slab(sizeX: number, sizeZ: number, x: number, z: number)
+			add("Lantai", { sizeX, 1, sizeZ }, { x, base + 0.5, z }, "BatuParas", "Slate", { tag })
+		end
+		if floor == 1 then
+			slab(48, 40, 0, 0)
+		else
+			-- Berlubang di atas tangga lantai bawah (jalur belakang z -20..-15,5)
+			slab(48, 35.5, 0, 2.25)
+			slab(24 + STAIR_X, 4.5, (STAIR_X - 24) / 2, -17.75)
+			slab(24 - STAIR_END, 4.5, (STAIR_END + 24) / 2, -17.75)
+			wall(12, 1, 0, 19.5, true) -- tanpa pintu depan di lantai atas
+		end
+		if floor < floors then
+			for step = 1, STEPS do
+				add(
+					"AnakTangga",
+					{ STEP_RUN, 1, 3.5 },
+					{ STAIR_X + (step - 0.5) * STEP_RUN, base + 1 + step - 0.5, -17.25 },
+					"KayuJati",
+					"Wood",
+					{ tag }
+				)
+			end
+		end
 		wall(1, 40, -23.5, 0, true)
 		wall(1, 40, 23.5, 0, true)
 		wall(46, 1, 0, -19.5, true)
@@ -76,7 +101,7 @@ function KosLayout.build(floors: number): { Part }
 		wall(17, 1, 14.5, 19.5, true)
 
 		-- Kamar 1-1 depan kiri, 1-2 depan kanan, 1-3 belakang kiri, 1-4 belakang kanan.
-		-- shortcut: tanpa tangga, tambahkan saat lantai 2 bisa dibangun (tahap 6).
+
 		local n = 0
 		for _, z in { 12, -4 } do
 			for _, side in { -1, 1 } do

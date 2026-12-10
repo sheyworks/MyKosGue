@@ -10,6 +10,7 @@ local Districts = require(Shared.Config.Districts) :: any
 local Economy = require(Shared.Config.Economy) :: any
 local Facilities = require(Shared.Config.Facilities) :: any
 local Formulas = require(Shared.Formulas) :: any
+local Levels = require(Shared.Config.Levels) :: any
 local Palette = require(Shared.Palette) :: any
 
 local player = Players.LocalPlayer
@@ -201,6 +202,20 @@ local function draw(state: any)
 		button(actions, "Tolak", 80, function()
 			invoke("RejectTenant", candidate.id)
 		end)
+	end
+
+	if not focused and state.floors < Economy.maxFloors then
+		local nextFloor = state.floors + 1
+		local unlock = Levels.floorUnlocks[nextFloor]
+		label(list, "Gedung", nextOrder(), "Title")
+		if state.level < unlock then
+			label(list, `🔒 Lantai {nextFloor} terbuka di Lv{unlock}`, nextOrder())
+		else
+			local cost = money(Formulas.floorCost(nextFloor))
+			button(row(list, nextOrder()), `Bangun lantai {nextFloor} • {cost}`, 240, function()
+				invoke("AddFloor")
+			end)
+		end
 	end
 
 	label(list, "Kamar", nextOrder(), "Title")

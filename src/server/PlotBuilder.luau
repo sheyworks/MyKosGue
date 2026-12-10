@@ -60,10 +60,15 @@ function PlotBuilder.furnish(model: Model, rooms: { any })
 	folder.Parent = model
 end
 
-function PlotBuilder.build(plotId: string, origin: Vector3, floors: number): Model
-	local model = Instance.new("Model")
-	model.Name = plotId
-	model:SetAttribute("Origin", origin)
+-- Bangun (ulang) isi plot kalau jumlah lantai berubah.
+function PlotBuilder.setFloors(model: Model, floors: number)
+	if model:GetAttribute("Floors") == floors then
+		return
+	end
+	local origin = model:GetAttribute("Origin") :: Vector3
+	model:ClearAllChildren()
+	model:SetAttribute("Isi", nil)
+	model:SetAttribute("Floors", floors)
 	local roof = Instance.new("Model")
 	roof.Name = "Atap"
 	roof.Parent = model
@@ -91,6 +96,13 @@ function PlotBuilder.build(plotId: string, origin: Vector3, floors: number): Mod
 		end
 		part.Parent = if table.find(spec.tags, "Roof") then roof else model
 	end
+end
+
+function PlotBuilder.build(plotId: string, origin: Vector3, floors: number): Model
+	local model = Instance.new("Model")
+	model.Name = plotId
+	model:SetAttribute("Origin", origin)
+	PlotBuilder.setFloors(model, floors)
 
 	local folder = workspace:FindFirstChild("Plots")
 	if not folder then

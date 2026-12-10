@@ -49,6 +49,7 @@ function Session.push(player: Player, report: any?)
 	local plots = workspace:FindFirstChild("Plots")
 	local model = plots and plots:FindFirstChild(player:GetAttribute("PlotId") or "")
 	if model and model:IsA("Model") then
+		PlotBuilder.setFloors(model, data.buildings[1].floors)
 		PlotBuilder.furnish(model, data.buildings[1].rooms)
 	end
 
@@ -72,6 +73,7 @@ function Session.push(player: Player, report: any?)
 		xpToNext = Formulas.xpToNext(data.level),
 		rentBox = data.rentBox,
 		daysUntilClose = Economy.daysUntilClose(data),
+		floors = data.buildings[1].floors,
 		rooms = rooms,
 		candidates = Session.candidates[player] or {},
 		report = report,

@@ -12,6 +12,9 @@ function BuildService.init()
 	Session.action("UpgradeRoom", function(_, data, roomId, facility)
 		return Build.upgrade(data, roomId, facility)
 	end)
+	Session.action("AddFloor", function(_, data)
+		return Build.addFloor(data)
+	end)
 end
 
 return BuildService

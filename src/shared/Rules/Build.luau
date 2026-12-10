@@ -38,4 +38,27 @@ function Build.upgrade(data: any, roomId: string, facility: string): string
 	return "ok"
 end
 
+-- "ok" | "level" | "money" | "max"
+function Build.addFloor(data: any): string
+	local building = data.buildings[1]
+	local floor = building.floors + 1
+	if floor > Config.maxFloors then
+		return "max"
+	end
+	if data.level < (Levels.floorUnlocks :: any)[floor] then
+		return "level"
+	end
+	local cost = Formulas.floorCost(floor)
+	if data.cash < cost then
+		return "money"
+	end
+	data.cash -= cost
+	building.floors = floor
+	for n = 1, Config.roomsPerFloor do
+		table.insert(building.rooms, { id = `{floor}-{n}`, facilities = {} })
+	end
+	Level.addXp(data, Levels.xp.floor)
+	return "ok"
+end
+
 return Build

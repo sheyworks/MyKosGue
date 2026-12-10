@@ -88,6 +88,60 @@ for _, box in hitboxes do
 	check(`masuk {box.roomId}`, blocked({ 0, box.pos[3] }, { box.pos[1], box.pos[3] }), nil)
 end
 
+-- Bertingkat: tangga, lubang di atasnya, dan kamar lantai atas
+local tall = KosLayout.build(4)
+local function solidAt(x: number, y: number, z: number, sx: number, sy: number, sz: number): string?
+	for _, part in tall do
+		if part.collide and overlaps(part, { sx, sy, sz }, { x, y, z }) then
+			return part.name
+		end
+	end
+	return nil
+end
+
+local steps = {}
+for _, part in tall do
+	if part.name == "AnakTangga" and hasTag(part, "Floor_1") then
+		table.insert(steps, part)
+	end
+end
+table.sort(steps, function(a, b)
+	return a.pos[2] < b.pos[2]
+end)
+check("ada 14 anak tangga per lantai", #steps, 14)
+local top = 1.4 -- permukaan lantai 1
+for index, part in steps do
+	local surface = part.pos[2] + part.size[2] / 2
+	check(`anak tangga {index} naik ≤ 1`, surface - top <= 1.001, true)
+	top = surface
+	-- ruang kepala karakter di atas tiap anak tangga
+	check(
+		`anak tangga {index} tidak terbentur`,
+		solidAt(part.pos[1], surface + 3, part.pos[3], 1, 5, 2),
+		nil
+	)
+end
+check("ujung tangga = lantai 2", math.abs(top - 15.4) < 0.001, true)
+for floor = 2, 4 do
+	local surface = 1.4 + (floor - 1) * 14
+	local y = surface + 2.1
+	-- dari puncak tangga ke lorong
+	for x = 22, 0, -1 do
+		check(`L{floor} jalur belakang x={x}`, solidAt(x, y, -14, 2, 4, 2), nil)
+	end
+	check(`L{floor} ada pijakan di puncak`, solidAt(22, surface - 0.5, -17.25, 1, 0.5, 1), "Lantai")
+	check(`L{floor} ada pijakan di lorong`, solidAt(0, surface - 0.5, 0, 1, 0.5, 1), "Lantai")
+	check(`L{floor} depan tertutup`, solidAt(0, y, 19.5, 2, 4, 1) ~= nil, true)
+	for _, x in { -15, 15 } do
+		for _, z in { 12, -4 } do
+			for step = 0, 20 do
+				check(`L{floor} masuk kamar`, solidAt(x * step / 20, y, z, 2, 4, 2), nil)
+			end
+		end
+	end
+end
+check("lantai teratas tanpa tangga", solidAt(11, 1.4 + 3 * 14 + 7, -17.25, 1, 1, 1), nil)
+
 -- Perabot & penghuni
 local full = { kasur = 5, lemari = 5, meja = 5, ac = 5, kamarMandi = 5 }
 check("kamar kosong tanpa isi", #KosLayout.furnish("1-1", {}, false), 0)

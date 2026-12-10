@@ -14,6 +14,7 @@ Net.Remotes = table.freeze({
 	RejectTenant = table.freeze({ "string" }), -- calonId
 	CollectDebt = table.freeze({ "string", "string" }), -- roomId, cara
 	UpgradeRoom = table.freeze({ "string", "string" }), -- roomId, fasilitas
+	AddFloor = table.freeze({}),
 })
 
 function Net.validate(spec: { string }, ...: any): boolean
