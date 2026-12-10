@@ -39,6 +39,25 @@ function Tenant.roll(data: any, rng: () -> number): any
 	}
 end
 
+-- Satu hari berlalu di papan calon. Mengembalikan sisa hari dan calon baru (kalau ada).
+function Tenant.arrive(
+	data: any,
+	wait: number?,
+	waiting: number,
+	month: number,
+	rng: () -> number
+): (number, any?)
+	local function interval(): number
+		return math.floor(rng() * Tenants.candidateDaysMax) + 1
+	end
+	local speed = (if data.adDays > 0 then 2 else 1) * Formulas.demand(data.district, month)
+	local days = (wait or interval()) - speed
+	if days <= 0 and waiting < Tenants.maxCandidates then
+		return interval(), Tenant.roll(data, rng)
+	end
+	return days, nil
+end
+
 -- "ok" | "occupied" | "budget" | "invalid"
 function Tenant.accept(data: any, candidate: any, roomId: string): string
 	local room = Tenant.findRoom(data, roomId)

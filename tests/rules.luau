@@ -492,5 +492,19 @@ end
 check("lantai 1 tidak pernah hilang", broke.buildings[1].floors, 1)
 check("tidak ada lagi yang disita", third.seized, nil)
 
+-- Kedatangan calon
+local door = fresh()
+local wait, nobody = Tenant.arrive(door, 3, 0, 5, always(0))
+check("hitung mundur", wait, 2)
+check("belum datang", nobody, nil)
+local nextWait, someone = Tenant.arrive(door, 1, 0, 5, always(0))
+check("calon datang", someone ~= nil, true)
+check("hitungan baru 1-3 hari", nextWait, 1)
+check("daftar penuh", select(2, Tenant.arrive(door, 1, 3, 5, always(0))), nil)
+door.adDays = 3
+check("brosur 2x lebih cepat", (Tenant.arrive(door, 3, 0, 5, always(0))), 1)
+door.adDays, door.district = 0, "canggu"
+check("canggu sepi 0,7x", math.abs(Tenant.arrive(door, 3, 0, 2, always(0)) - 2.3) < 0.001, true)
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")
