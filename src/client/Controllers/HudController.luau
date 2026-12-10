@@ -10,6 +10,7 @@ local Districts = require(Shared.Config.Districts) :: any
 local Economy = require(Shared.Config.Economy) :: any
 local Facilities = require(Shared.Config.Facilities) :: any
 local Formulas = require(Shared.Formulas) :: any
+local Landmarks = require(Shared.Config.Landmarks) :: any
 local Tenants = require(Shared.Config.Tenants) :: any
 local Palette = require(Shared.Palette) :: any
 
@@ -42,7 +43,7 @@ local MESSAGES: { [string]: string } = {
 	limit = "Belum ada plafon, tunggu tutup buku pertama",
 }
 
-local TABS = { "Kamar", "Gedung", "Usaha", "Keuangan" }
+local TABS = { "Kamar", "Gedung", "Usaha", "Keuangan", "Paspor" }
 local tab = "Kamar"
 
 local gui: ScreenGui
@@ -207,6 +208,9 @@ function draw(state: any) -- dideklarasikan di atas
 		elseif tab == "Keuangan" then
 			Sections.finance(kit, state)
 			return
+		elseif tab == "Paspor" then
+			Sections.passport(kit, state)
+			return
 		end
 	end
 
@@ -341,6 +345,14 @@ local function render(state: any)
 	lastState = state
 	draw(state)
 	showEvent(state.event)
+	if state.stamps then
+		local names = {}
+		for _, id in state.stamps do
+			local landmark = Landmarks.list[id]
+			table.insert(names, if landmark then landmark.name else "Panen sawah")
+		end
+		say(`Stempel baru: {table.concat(names, ", ")}`)
+	end
 	if state.report then
 		local r = state.report
 		reportText.Text = `Pemasukan {money(r.income)}\nListrik & air {money(r.utility)}`

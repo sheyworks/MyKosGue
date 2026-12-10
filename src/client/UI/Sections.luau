@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared") :: any
 local Businesses = require(Shared.Config.Businesses) :: any
 local Economy = require(Shared.Config.Economy) :: any
 local Formulas = require(Shared.Formulas) :: any
+local Landmarks = require(Shared.Config.Landmarks) :: any
 local Levels = require(Shared.Config.Levels) :: any
 
 local money = Formulas.formatRupiah
@@ -128,6 +129,23 @@ function Sections.finance(kit: any, state: any)
 		`Pinjol: bunga {pinjol.monthlyRate * 100}%/bulan, {pinjol.months} bulan. Telat = diteror!`
 	)
 	action(kit, `Pinjol • {money(pinjol.amount)}`, "TakeLoan", "pinjol")
+end
+
+function Sections.passport(kit: any, state: any)
+	local ids = {}
+	for id in Landmarks.list do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	title(kit, "Paspor Dewata")
+	text(kit, `Datangi landmark: {money(Landmarks.stampCash)} + XP per stempel baru.`)
+	text(kit, "10 stempel = papan nama kos edisi Bali.")
+	for _, id in ids do
+		local mark = if state.passport[id] then "✔" else "○"
+		text(kit, `{mark} {Landmarks.list[id].name}`)
+	end
+	local harvest = if state.passport.panen then "✔" else "○"
+	text(kit, `{harvest} Stempel panen (sawah, bulan 4 & 9)`)
 end
 
 return Sections

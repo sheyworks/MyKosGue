@@ -77,6 +77,31 @@ local function sign(part: Part, text: string)
 	gui.Parent = part
 end
 
+-- Papan nama di depan plot. `bali` = edisi Bali (hadiah Paspor Dewata lengkap).
+function PlotBuilder.nameboard(model: Model, name: string, bali: boolean)
+	local key = `{name}|{bali}`
+	local old = model:FindFirstChild("PapanNama")
+	if old and old:GetAttribute("Isi") == key then
+		return
+	end
+	if old then
+		old:Destroy()
+	end
+	if name == "" and not bali then
+		return
+	end
+	local board = Instance.new("Part")
+	board.Name = "PapanNama"
+	board.Anchored = true
+	board.Size = Vector3.new(8, 3, 0.6)
+	board.Position = (model:GetAttribute("Origin") :: Vector3) + Vector3.new(16, 4, 50)
+	board.Color = if bali then (Palette :: any).EmasPrada else (Palette :: any).KayuJati
+	board.Material = Enum.Material.Wood
+	board:SetAttribute("Isi", key)
+	sign(board, if name == "" then "Kos Dewata" else name)
+	board.Parent = model
+end
+
 -- Petak lahan & usaha; bangun ulang hanya kalau berubah.
 function PlotBuilder.lands(model: Model, slots: number, businesses: { any }, daysPlayed: number)
 	local signature = { tostring(slots) }

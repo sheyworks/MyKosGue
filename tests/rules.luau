@@ -528,5 +528,27 @@ check("hutang hangus", rude.cash, cash)
 check("kamar kosong tidak bisa diusir", Tenant.evict(rude, "1-1"), "invalid")
 check("kamar palsu", Tenant.evict(rude, "9-9"), "invalid")
 
+-- Paspor Dewata
+local Passport = require("../src/shared/Rules/Passport")
+local traveler = fresh()
+local startCash = traveler.cash
+check("jauh dari landmark", #Passport.visit(traveler, 0, 0, 5), 0)
+local got = Passport.visit(traveler, 150, -190, 5)
+check("stempel monumen", got[1], "monumen")
+check("hadiah uang", traveler.cash, startCash + 500_000)
+check("hadiah XP", traveler.xp, 15)
+check("kunjungan kedua tanpa hadiah", #Passport.visit(traveler, 150, -190, 5), 0)
+check("pura distempel dari luar tembok", Passport.visit(traveler, -900, 5, 5)[1], "pura_karang")
+check("di luar 30 stud", #Passport.visit(traveler, -900, -700, 5), 0)
+check("sawah biasa saja di bulan 5", #Passport.visit(traveler, 280, -650, 5), 1)
+check("stempel panen bulan 4", Passport.visit(traveler, 280, -650, 4)[1], "panen")
+check("panen sekali saja", #Passport.visit(traveler, 280, -650, 9), 0)
+check("jumlah", Passport.count(traveler), 4)
+check("belum lengkap", Passport.complete(traveler), false)
+for index = 1, 6 do
+	traveler.passportStamps[`x{index}`] = true
+end
+check("10 stempel = papan edisi Bali", Passport.complete(traveler), true)
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

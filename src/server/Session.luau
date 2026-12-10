@@ -10,6 +10,7 @@ local PlotBuilder = require("./PlotBuilder")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Economy = require(ReplicatedStorage.Shared.Rules.Economy)
 local Loan = require(ReplicatedStorage.Shared.Rules.Loan)
+local Passport = require(ReplicatedStorage.Shared.Rules.Passport)
 local Business = require(ReplicatedStorage.Shared.Rules.Business)
 local Event = require(ReplicatedStorage.Shared.Rules.Event)
 local DataService = require("./Services/DataService")
@@ -71,7 +72,7 @@ local function card(data: any, pending: any): any?
 	}
 end
 
-function Session.push(player: Player, report: any?)
+function Session.push(player: Player, report: any?, stamps: { string }?)
 	local data = DataService.get(player)
 	if not data then
 		return
@@ -82,6 +83,10 @@ function Session.push(player: Player, report: any?)
 		PlotBuilder.setFloors(model, data.buildings[1].floors)
 		PlotBuilder.furnish(model, data.buildings[1].rooms)
 		PlotBuilder.lands(model, data.landSlots, data.businesses, data.daysPlayed)
+	end
+
+	if model and model:IsA("Model") then
+		PlotBuilder.nameboard(model, data.kosName, Passport.complete(data))
 	end
 
 	local rooms = {}
@@ -134,6 +139,8 @@ function Session.push(player: Player, report: any?)
 		rooms = rooms,
 		candidates = Session.candidates[player] or {},
 		report = report,
+		passport = data.passportStamps,
+		stamps = stamps,
 	})
 end
 
