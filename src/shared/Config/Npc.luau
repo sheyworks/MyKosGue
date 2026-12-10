@@ -40,6 +40,7 @@ return table.freeze({
 	maxActive = 28, -- AGENTS-visual: <= 40 dalam 200 stud
 	slotSeconds = 16, -- ganti aktivitas
 	walkSpeed = 7,
+	bedTop = table.freeze({ 0.8, 1, 1.4, 1.6, 2 }), -- tinggi kasur Lv1-5, sama dengan KosFurniture
 
 	skins = table.freeze({
 		"KulitTerang",

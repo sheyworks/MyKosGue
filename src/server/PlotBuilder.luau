@@ -21,7 +21,22 @@ local function makePart(spec: KosLayout.Part, origin: Vector3): Part
 	part.Position = origin + Vector3.new(spec.pos[1], spec.pos[2], spec.pos[3])
 	part.Color = (Palette :: any)[spec.color]
 	part.Material = (Enum.Material :: any)[spec.material]
+	part.TopSurface = Enum.SurfaceType.Smooth
+	if spec.shape == "Cylinder" then
+		-- Sumbu silinder Roblox mendatar (X); ditegakkan
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = Vector3.new(spec.size[2], spec.size[1], spec.size[3])
+		part.CFrame = CFrame.new(part.Position) * CFrame.Angles(0, 0, math.rad(90))
+	elseif spec.shape == "Ball" then
+		part.Shape = Enum.PartType.Ball
+	end
+	if spec.alpha then
+		part.Transparency = spec.alpha
+	end
 	part.CanCollide = spec.collide
+	part.CanQuery = spec.collide
+	part.CanTouch = false
+	part.CastShadow = math.max(spec.size[1], spec.size[2], spec.size[3]) >= 2
 	for _, tag in spec.tags do
 		CollectionService:AddTag(part, tag)
 	end
@@ -112,10 +127,19 @@ function PlotBuilder.nameboard(model: Model, name: string, bali: boolean)
 	board.Name = "PapanNama"
 	board.Anchored = true
 	board.Size = Vector3.new(8, 3, 0.6)
-	board.Position = (model:GetAttribute("Origin") :: Vector3) + Vector3.new(16, 4, 50)
+	board.Position = (model:GetAttribute("Origin") :: Vector3) + Vector3.new(20, 4, 50)
 	board.Color = if bali then (Palette :: any).EmasPrada else (Palette :: any).KayuJati
 	board.Material = Enum.Material.Wood
 	board:SetAttribute("Isi", key)
+	for _, x in { -3, 3 } do
+		local leg = Instance.new("Part")
+		leg.Anchored = true
+		leg.Size = Vector3.new(0.5, 2.2, 0.5)
+		leg.Position = board.Position + Vector3.new(x, -2.5, 0)
+		leg.Color = (Palette :: any).KayuJati
+		leg.Material = Enum.Material.Wood
+		leg.Parent = board
+	end
 	sign(board, if name == "" then "Kos Dewata" else name)
 	board.Parent = model
 end
@@ -171,9 +195,9 @@ function PlotBuilder.setFloors(model: Model, floors: number)
 	roof.Parent = model
 	CollectionService:AddTag(roof, "Roof")
 
-	for _, spec in KosLayout.build(floors) do
+	local style = (Styles :: any)[model:GetAttribute("District") or ""]
+	for _, spec in KosLayout.build(floors, style and style.flatRoof) do
 		local part = makePart(spec, origin)
-		local style = (Styles :: any)[model:GetAttribute("District") or ""]
 		local skin = style and style[spec.name]
 		if skin then
 			part.Color = (Palette :: any)[skin[1]]
@@ -187,6 +211,14 @@ function PlotBuilder.setFloors(model: Model, floors: number)
 		end
 		if spec.roomId then
 			part:SetAttribute("RoomId", spec.roomId)
+		end
+		-- Interior tertutup atap: tanpa lampu kamar jadi gelap
+		if spec.name == "LampuPlafon" then
+			local light = Instance.new("PointLight")
+			light.Range = 18
+			light.Brightness = 0.7
+			light.Shadows = false
+			light.Parent = part
 		end
 		if spec.name == "KotakSewa" then
 			local prompt = Instance.new("ProximityPrompt")

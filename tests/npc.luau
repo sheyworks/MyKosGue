@@ -132,6 +132,52 @@ for _, roomId in { "1-1", "1-2", "1-3", "1-4", "2-1", "2-2", "2-3", "2-4" } do
 	end
 end
 
+-- Tidur tepat di atas kasur yang digambar, untuk tiap level
+for level = 1, 5 do
+	local top = 0
+	for _, part in KosLayout.furnish("1-1", { kasur = level }) do
+		if part.name == "Kasur" then
+			top = math.max(top, part.pos[2] + part.size[2] / 2)
+		end
+	end
+	for _, spot in Npc.activities("1-1", { kasur = level }, false) do
+		if spot.id == "tidur" then
+			check(`kasur Lv{level} setinggi titik tidur`, math.abs(spot.y - top) < 0.001, true)
+		end
+	end
+end
+
+-- Penghuni di halaman tidak menembus pagar, tiang, atau perabot halaman
+local yardParts = KosLayout.build(1)
+for room = 1, 4 do
+	local list = Npc.activities(`1-{room}`, full, false)
+	for _, from in list do
+		for _, to in list do
+			local path, hit = Npc.route(from, to), nil :: string?
+			for index = 2, #path do
+				local a, b = path[index - 1], path[index]
+				for step = 0, 40 do
+					local t = step / 40
+					local x, z = a[1] + (b[1] - a[1]) * t, a[3] + (b[3] - a[3]) * t
+					for _, part in yardParts do
+						if
+							part.collide
+							and z > 20
+							and part.pos[2] + part.size[2] / 2 > 1.6
+							and part.pos[2] - part.size[2] / 2 < 5
+							and math.abs(x - part.pos[1]) < part.size[1] / 2 + 0.5
+							and math.abs(z - part.pos[3]) < part.size[3] / 2 + 0.5
+						then
+							hit = part.name
+						end
+					end
+				end
+			end
+			check(`1-{room} {from.id} ke {to.id} tidak menabrak`, hit, nil)
+		end
+	end
+end
+
 -- Jadwal
 local spots = Npc.activities("1-3", full, false)
 local walking, doing, jumps = 0, {}, 0

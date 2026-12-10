@@ -1,6 +1,7 @@
 -- Jalankan: lune run tests/layout
 local KosLayout = require("../src/server/KosLayout")
 local Plots = require("../src/shared/Config/Plots")
+local Travel = require("../src/shared/Rules/Travel")
 
 local passed, failed = 0, 0
 local function check(name: string, actual: any, expected: any)
@@ -43,8 +44,11 @@ for floors = 1, 4 do
 end
 
 local parts = KosLayout.build(1)
-check("ada atap", #tagged(parts, "Roof"), 1)
-check("atap di atas lantai 1", tagged(parts, "Roof")[1].pos[2] > 14, true)
+check("ada atap", #tagged(parts, "Roof") > 0, true)
+for _, part in tagged(parts, "Roof") do
+	check("atap di atas lantai 1", part.pos[2] - part.size[2] / 2 >= 14, true)
+	check("atap maksimal 12 stud", part.pos[2] + part.size[2] / 2 <= 14.4 + 12, true)
+end
 check("dinding luar bisa dipotong", #tagged(parts, "CutawayWall") >= 4, true)
 
 local hitboxes = tagged(parts, "RoomHitbox")
@@ -178,23 +182,53 @@ check(
 check("jadi: ada papan", countNamed(KosLayout.land(1, "parkir", 1, true), "PapanUsaha"), 1)
 check("jadi: tanpa perancah", countNamed(KosLayout.land(1, "parkir", 1, true), "Perancah"), 0)
 
--- Perabot (penghuni digambar klien sebagai NPC, lihat tests/npc)
-local full = { kasur = 5, lemari = 5, meja = 5, ac = 5, kamarMandi = 5 }
-check("kamar kosong tanpa isi", #KosLayout.furnish("1-1", {}), 0)
-check("tiap fasilitas muncul", #KosLayout.furnish("1-1", full), 5)
-check("penghuni bukan lagi kotak", #(KosLayout.furnish :: any)("1-1", {}, true), 0)
-local one = KosLayout.furnish("1-1", { kasur = 1 })[1]
-local five = KosLayout.furnish("1-1", { kasur = 5 })[1]
-check("level mengubah warna", one.color ~= five.color, true)
-check("level mengubah tinggi", five.size[2] > one.size[2], true)
+-- Perabot per level (GDD Visual); penghuni digambar klien sebagai NPC, lihat tests/npc
+local KEYS = { "kasur", "lemari", "meja", "ac", "kamarMandi" }
+local function names(list): { [string]: number }
+	local set = {}
+	for _, part in list do
+		set[part.name] = (set[part.name] or 0) + 1
+	end
+	return set
+end
+local function shape(list): string
+	local out = {}
+	for _, part in list do
+		table.insert(out, `{part.name}:{part.color}:{table.concat(part.size, ",")}`)
+	end
+	table.sort(out)
+	return table.concat(out, ";")
+end
+local empty = names(KosLayout.furnish("1-1", {}))
+check("Lv0 punya tikar", empty.Tikar, 1)
+check("Lv0 punya gantungan baju", empty.Gantungan ~= nil, true)
+check("Lv0 punya kipas angin", empty.Kipas ~= nil, true)
+check("penghuni bukan lagi kotak", empty.Penghuni, nil)
+for _, key in KEYS do
+	local seenShape = {}
+	for _, level in { 0, 1, 3, 5 } do
+		local list = KosLayout.furnish("1-1", { [key] = level })
+		check(`{key} Lv{level} beda tampilan`, seenShape[shape(list)], nil)
+		seenShape[shape(list)] = true
+	end
+end
+check("meja Lv3 ada kursi", names(KosLayout.furnish("1-1", { meja = 3 })).Kursi ~= nil, true)
 
-for _, box in hitboxes do
-	local items = KosLayout.furnish(box.roomId, full)
-	for _, item in items do
-		local inside = math.abs(item.pos[1] - box.pos[1]) + item.size[1] / 2 <= 9
-			and math.abs(item.pos[3] - box.pos[3]) + item.size[3] / 2 <= 8
-		check(`{box.roomId} {item.name} di dalam kamar`, inside, true)
-		table.insert(parts, item)
+for level = 0, 5 do
+	local full = {}
+	for _, key in KEYS do
+		full[key] = level
+	end
+	for _, box in hitboxes do
+		for _, item in KosLayout.furnish(box.roomId, full) do
+			local inside = math.abs(item.pos[1] - box.pos[1]) + item.size[1] / 2 <= 9
+				and math.abs(item.pos[3] - box.pos[3]) + item.size[3] / 2 <= 8
+			check(`{box.roomId} Lv{level} {item.name} di dalam kamar`, inside, true)
+			check(`{item.name} ikut lantai`, hasTag(item, "Floor_1"), true)
+			if level == 5 then
+				table.insert(parts, item)
+			end
+		end
 	end
 end
 for _, box in hitboxes do
@@ -204,6 +238,163 @@ for _, box in hitboxes do
 		nil
 	)
 end
+
+-- Pagar keliling plot, hanya terbuka di gerbang depan
+local ground = KosLayout.build(1)
+local function fenced(x: number, z: number): boolean
+	for _, part in ground do
+		if part.collide and part.size[2] >= 3 and overlaps(part, { 0.2, 1, 0.2 }, { x, 2, z }) then
+			return true
+		end
+	end
+	return false
+end
+local holes = 0
+for step = -63, 63 do
+	for _, point in { { step, -63 }, { 63, step }, { -63, step }, { step, 63 } } do
+		local atGate = point[2] == 63 and math.abs(point[1]) < 12
+		if not atGate and not fenced(point[1], point[2]) then
+			holes += 1
+		end
+	end
+end
+check("pagar tidak bolong", holes, 0)
+check("gerbang terbuka", fenced(0, 63), false)
+for _, plot in Plots do
+	for _, part in ground do
+		if part.name == "Pagar" then
+			for _, road in Travel.roadRects() do
+				local hit = math.abs(plot.x + part.pos[1] - road.x) * 2 < part.size[1] + road.w
+					and math.abs(plot.z + part.pos[3] - road.z) * 2 < part.size[3] + road.d
+				if hit then
+					check(`pagar {plot.id} tidak memotong jalan`, true, false)
+				end
+			end
+		end
+	end
+end
+
+-- Halaman tidak menabrak petak usaha
+for slot = 1, 6 do
+	local pad = KosLayout.land(slot)[1]
+	for _, part in ground do
+		if part.name ~= "Tanah" and part.name ~= "Pagar" then
+			check(
+				`{part.name} di luar petak {slot}`,
+				overlaps(part, { pad.size[1], 40, pad.size[3] }, { pad.pos[1], 20, pad.pos[3] }),
+				false
+			)
+		end
+	end
+end
+
+-- Pintu, jendela, tangga
+for floors = 1, 4 do
+	local built = KosLayout.build(floors)
+	local count = names(built)
+	check(`{floors} lantai: pintu kamar`, count.PintuKamar, 4 * floors)
+	check(`{floors} lantai: pintu depan`, count.PintuDepan, 2)
+	check(`{floors} lantai: jendela`, count.Jendela >= 8 * floors, true)
+	check(`{floors} lantai: pegangan tangga`, count.Pegangan ~= nil, floors > 1)
+	for _, part in built do
+		if part.name == "Jendela" then
+			check("jendela ikut dipotong di Denah", hasTag(part, "CutawayDetail"), true)
+		end
+	end
+end
+
+-- Atap datar (Kuta)
+local flat, pitched = 0, 0
+for _, part in tagged(KosLayout.build(1, true), "Roof") do
+	flat = math.max(flat, part.pos[2])
+end
+for _, part in tagged(KosLayout.build(1), "Roof") do
+	pitched = math.max(pitched, part.pos[2])
+end
+check("atap datar lebih rendah", flat < pitched, true)
+
+-- Warna dari Palette, material sesuai AGENTS-visual
+local palette = require("@lune/fs").readFile("src/shared/Palette.luau")
+local MATERIALS =
+	{ SmoothPlastic = true, Wood = true, Brick = true, Slate = true, Sand = true, Grass = true }
+local everything = KosLayout.build(8)
+for floor = 1, 8 do
+	for room = 1, 4 do
+		for _, part in
+			KosLayout.furnish(
+				`{floor}-{room}`,
+				{ kasur = 5, lemari = 5, meja = 5, ac = 5, kamarMandi = 5 }
+			)
+		do
+			table.insert(everything, part)
+		end
+	end
+end
+for slot = 1, 6 do
+	for _, part in KosLayout.land(slot, "angkringan", 5, true) do
+		table.insert(everything, part)
+	end
+end
+for _, part in everything do
+	check(`warna {part.color}`, palette:find(`{part.color} = hex`, 1, true) ~= nil, true)
+	check(`material {part.material}`, MATERIALS[part.material], true)
+end
+check("anggaran part 8 lantai (<= 6000)", #everything <= 6000, true)
+print(`part plot penuh 8 lantai: {#everything}`)
+
+-- Atap terbaca beda dari dinding di tiap kawasan
+local Styles = require("../src/shared/Config/Styles")
+for district, style in Styles do
+	check(`{district}: warna atap beda dari dinding`, style.Atap[1] ~= style.DindingLuar[1], true)
+end
+
+-- Kanopi teras tidak ditembus apa pun
+local single = KosLayout.build(1)
+local canopy
+for _, part in single do
+	if part.name == "Atap" and hasTag(part, "CutawayDetail") then
+		canopy = part
+	end
+end
+for _, part in single do
+	if part ~= canopy and part.name ~= "RoomHitbox" then
+		check(`{part.name} tidak menembus kanopi`, overlaps(part, canopy.size, canopy.pos), false)
+	end
+end
+
+-- Barang dinding tinggi diturunkan saat Mode Denah
+for level = 1, 5 do
+	for _, part in KosLayout.furnish("1-1", { ac = level }) do
+		if part.pos[2] - part.size[2] / 2 >= 1.4 + 7 then
+			check(`AC Lv{level} {part.name} menempel dinding`, hasTag(part, "WallMount"), true)
+		end
+	end
+end
+
+-- Sekat dalam tidak menembus tembok depan, dan tidak ada celah di atas tangga
+for _, part in KosLayout.build(1) do
+	if part.name == "DindingDalam" then
+		check("sekat berhenti di tembok depan", part.pos[3] + part.size[3] / 2 <= 19.001, true)
+	end
+end
+for floor = 2, 4 do
+	local y = 0.4 + (floor - 1) * 14 + 0.5
+	for x = 3, 19, 2 do
+		check(
+			`L{floor} tembok belakang di atas tangga x={x}`,
+			solidAt(x, y, -19.5, 0.4, 0.4, 0.4) ~= nil,
+			true
+		)
+	end
+end
+-- Tiap kamar punya lampu plafon
+local lamps = 0
+for _, part in KosLayout.build(2) do
+	if part.name == "LampuPlafon" then
+		lamps += 1
+	end
+end
+check("lampu per kamar", lamps, 8)
 
 -- Plot: di dalam peta dan berjarak ≥ 40 stud (PRD)
 for _, a in Plots do

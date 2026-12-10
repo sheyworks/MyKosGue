@@ -23,6 +23,7 @@ local MIN_PITCH, MAX_PITCH = math.rad(55), math.rad(90)
 local TRANSITION = 0.6
 local CUT_HEIGHT = 3
 local FLOOR_HEIGHT = 14
+local WALL_DROP = 6 -- barang dinding turun setinggi ini saat tembok dipotong
 local ICONS: { [string]: string } =
 	{ Kosong = "○ Kosong", Lancar = "✔ Lancar", Telat = "⏰ Telat", Nunggak = "⚠ Nunggak" }
 
@@ -178,10 +179,18 @@ local function applyView()
 		local tallStep = floor == shown
 			and part.Name == "AnakTangga"
 			and part.Position.Y > center.Y + (shown - 1) * FLOOR_HEIGHT + CUT_HEIGHT
-		if isRoof or tallStep or (floor and floor > shown) then
+		-- Jendela, ambang pintu, pegangan, dll. akan melayang di atas dinding yang dipotong
+		local detail = floor == shown and CollectionService:HasTag(part, "CutawayDetail")
+		if isRoof or tallStep or detail or (floor and floor > shown) then
 			part.LocalTransparencyModifier = 1
 		elseif floor and floor < shown then
 			part.LocalTransparencyModifier = 0.6
+		elseif floor and CollectionService:HasTag(part, "WallMount") then
+			local position = part.Position
+			part.Position = position - Vector3.new(0, WALL_DROP, 0)
+			table.insert(cleanups, function()
+				part.Position = position
+			end)
 		elseif floor and CollectionService:HasTag(part, "CutawayWall") then
 			local size, position = part.Size, part.Position
 			part.Size = Vector3.new(size.X, CUT_HEIGHT, size.Z)

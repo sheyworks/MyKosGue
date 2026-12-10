@@ -140,7 +140,7 @@ function Npc.activities(roomId: string, facilities: { [string]: number }, nyepi:
 	add("hp", "📱", "room", side * 13, ground, roomZ + 1.5, yawTo(-side, 0), "idle")
 	add("santai", "🍜", "room", side * 15, ground, roomZ - 1, yawTo(-side, 0), "sit")
 	if (facilities.kasur or 0) > 0 then
-		local top = ground + 1 + 0.3 * facilities.kasur
+		local top = ground + Config.bedTop[facilities.kasur]
 		add("tidur", "💤", "room", side * 21, top, roomZ - 3.5, 0, "lie")
 	end
 	if (facilities.meja or 0) > 0 then

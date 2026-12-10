@@ -3,36 +3,14 @@
 -- Pura, patung, puri, dan gapura PERLU REVIEW BUDAYA sebelum rilis (AGENTS-visual.md).
 -- shortcut: part biasa tanpa LOD siluet (maks ±200 per landmark), ganti model .rbxm kalau sudah ada.
 
-local KosLayout = require("./KosLayout")
+local Shapes = require("./Shapes")
 
--- `size` selalu ukuran sumbu dunia; silinder berdiri tegak.
-export type Part = KosLayout.Part & { shape: string? }
+export type Part = Shapes.Part
 type Parts = { Part }
 
 local LandmarkShapes = {}
 
--- Blok yang alasnya di ketinggian `y`
-local function block(
-	name: string,
-	x: number,
-	y: number,
-	z: number,
-	sx: number,
-	sy: number,
-	sz: number,
-	color: string,
-	material: string?
-): Part
-	return {
-		name = name,
-		size = { sx, sy, sz },
-		pos = { x, y + sy / 2, z },
-		color = color,
-		material = material or "SmoothPlastic",
-		collide = true,
-		tags = {},
-	}
-end
+local block, tube, ball = Shapes.block, Shapes.tube, Shapes.ball
 LandmarkShapes.block = block
 
 local function add(parts: Parts, piece: Part): Part
@@ -44,35 +22,6 @@ end
 local function deco(parts: Parts, piece: Part): Part
 	piece.collide = false
 	return add(parts, piece)
-end
-
-local function tube(
-	name: string,
-	x: number,
-	y: number,
-	z: number,
-	width: number,
-	height: number,
-	color: string,
-	material: string?
-): Part
-	local piece = block(name, x, y, z, width, height, width, color, material)
-	piece.shape = "Cylinder"
-	return piece
-end
-
-local function ball(
-	name: string,
-	x: number,
-	y: number,
-	z: number,
-	width: number,
-	color: string,
-	material: string?
-): Part
-	local piece = block(name, x, y, z, width, width, width, color, material)
-	piece.shape = "Ball"
-	return piece
 end
 
 local function tree(parts: Parts, x: number, y: number, z: number, height: number)

@@ -46,6 +46,8 @@ assets/models/
 | Tag `RoomHitbox` + atribut `RoomId` | Part tak terlihat seukuran kamar | Raycast tap kamar |
 | Tag `RoomTint` + atribut `RoomId` | Pelat datar tipis di lantai kamar, transparan default | Overlay status |
 | Tag `CutawayWall` | Dinding luar & sekat kamar yang dipotong rendah di Mode Denah | DenahController |
+| Tag `CutawayDetail` | Jendela, ambang pintu, pegangan, tiang & kanopi: hiasan di atas 3 stud | DenahController (disembunyikan) |
+| Tag `WallMount` | Barang menempel tinggi di dinding (AC, kipas dinding) | DenahController (diturunkan 6 stud) |
 | Tag `NoBuild` | Area pura & sawah subak | BuildService |
 | Atribut `LandmarkId` | Root model landmark | PassportService |
 

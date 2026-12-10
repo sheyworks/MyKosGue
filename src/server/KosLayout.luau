@@ -1,78 +1,140 @@
 --!strict
--- Denah greybox satu plot sebagai data (ukuran: AGENTS-visual.md, "Ukuran kit").
+-- Satu plot kos sebagai data (ukuran: AGENTS-visual.md, "Ukuran kit").
 -- Koordinat relatif ke pusat plot di tanah; depan gedung = +Z. Warna = nama di Palette.
+-- Tag "CutawayWall" dipotong rendah di Mode Denah, "CutawayDetail" disembunyikan.
+-- shortcut: part biasa, bukan mesh .rbxm; ganti kalau kit modelnya sudah ada.
 
-export type Part = {
-	name: string,
-	size: { number },
-	pos: { number },
-	color: string,
-	material: string,
-	collide: boolean,
-	tags: { string },
-	roomId: string?,
-	invisible: boolean?,
-}
+local KosFurniture = require("./KosFurniture")
+local KosYard = require("./KosYard")
+local Shapes = require("./Shapes")
+
+export type Part = Shapes.Part
 
 local GROUND = 0.4
 local FLOOR_HEIGHT = 14
 local WALL_HEIGHT = 13 -- di atas pelat lantai setebal 1
 local DOOR = 5
+local DOOR_HEIGHT = 8.6
 local STEPS, STEP_RUN, STAIR_X = 14, 1.3, 2 -- naik 1 stud per anak tangga
 local STAIR_END = STAIR_X + STEPS * STEP_RUN
 
 local KosLayout = {}
 
-function KosLayout.build(floors: number): { Part }
+KosLayout.furnish = KosFurniture
+
+local function roof(parts: { Part }, top: number, flat: boolean)
+	local function add(piece: Part)
+		piece.tags = { "Roof" }
+		table.insert(parts, piece)
+	end
+	local function slab(y: number, sx: number, sy: number, sz: number)
+		add(Shapes.block("Atap", 0, top + y, 0, sx, sy, sz, "BataMerah", "Brick"))
+	end
+	if flat then
+		slab(0, 50, 1, 42)
+		for _, z in { -20.5, 20.5 } do
+			add(Shapes.block("Atap", 0, top + 1, z, 50, 1.6, 1, "BataMerah", "Brick"))
+		end
+		for _, x in { -24.5, 24.5 } do
+			add(Shapes.block("Atap", x, top + 1, 0, 1, 1.6, 40, "BataMerah", "Brick"))
+		end
+		add(Shapes.tube("Toren", -16, top + 1, -12, 6, 4.5, "BatuParas"))
+		return
+	end
+	-- Limasan bertingkat
+	slab(0, 52, 1.2, 44)
+	add(Shapes.block("Lisplang", 0, top, 0, 52.4, 0.45, 44.4, "KayuJati", "Wood"))
+	slab(1.2, 45, 1.8, 36)
+	slab(3, 36, 1.8, 26)
+	slab(4.8, 26, 1.8, 16)
+	slab(6.6, 16, 1.8, 7)
+	add(Shapes.block("Bubungan", 0, top + 8.4, 0, 14, 0.8, 1.4, "KayuJati", "Wood"))
+	for _, x in { -7, 7 } do
+		add(Shapes.ball("Mahkota", x, top + 8.8, 0, 1.4, "EmasPrada"))
+	end
+end
+
+function KosLayout.build(floors: number, flatRoof: boolean?): { Part }
 	local parts: { Part } = {}
-
-	local function add(
-		name: string,
-		size: { number },
-		pos: { number },
-		color: string,
-		material: string,
-		tags: { string }?
-	): Part
-		local part: Part = {
-			name = name,
-			size = size,
-			pos = pos,
-			color = color,
-			material = material,
-			collide = true,
-			tags = tags or {},
-		}
-		table.insert(parts, part)
-		return part
-	end
-
-	add("Tanah", { 128, GROUND, 128 }, { 0, GROUND / 2, 0 }, "HijauSawah", "Grass")
-	for _, x in { -10, 10 } do
-		add("Gerbang", { 4, 12, 4 }, { x, GROUND + 6, 62 }, "BataMerah", "Brick")
-	end
-	add("KotakSewa", { 3, 4, 3 }, { 12, GROUND + 2, 48 }, "KayuJati", "Wood")
-	add("PapanNama", { 12, 5, 1 }, { -20, GROUND + 4, 56 }, "KayuJati", "Wood")
+	KosYard(parts)
 
 	for floor = 1, floors do
 		local tag = `Floor_{floor}`
 		local base = GROUND + (floor - 1) * FLOOR_HEIGHT
-		local wallY = base + 1 + WALL_HEIGHT / 2
+		local surface = base + 1
+
+		local function add(piece: Part, ...: string): Part
+			piece.tags = { tag, ... }
+			table.insert(parts, piece)
+			return piece
+		end
+		local function deco(piece: Part, ...: string): Part
+			piece.collide = false
+			return add(piece, ...)
+		end
+		local function box(
+			name: string,
+			x: number,
+			y: number,
+			z: number,
+			sx: number,
+			sy: number,
+			sz: number,
+			color: string,
+			material: string?
+		): Part
+			return Shapes.block(name, x, y, z, sx, sy, sz, color, material)
+		end
 
 		local function wall(sizeX: number, sizeZ: number, x: number, z: number, outer: boolean?)
 			add(
-				if outer then "DindingLuar" else "DindingDalam",
-				{ sizeX, WALL_HEIGHT, sizeZ },
-				{ x, wallY, z },
-				"PutihKapur",
-				"SmoothPlastic",
-				{ tag, "CutawayWall" }
+				box(
+					if outer then "DindingLuar" else "DindingDalam",
+					x,
+					surface,
+					z,
+					sizeX,
+					WALL_HEIGHT,
+					sizeZ,
+					"PutihKapur"
+				),
+				"CutawayWall"
 			)
 		end
-
 		local function slab(sizeX: number, sizeZ: number, x: number, z: number)
-			add("Lantai", { sizeX, 1, sizeZ }, { x, base + 0.5, z }, "BatuParas", "Slate", { tag })
+			add(box("Lantai", x, base, z, sizeX, 1, sizeZ, "BatuParas", "Slate"))
 		end
+		-- Jendela kaca + kusen; `alongZ` = menempel di dinding samping
+		local function window(x: number, z: number, width: number, alongZ: boolean)
+			local function pane(
+				name: string,
+				y: number,
+				w: number,
+				h: number,
+				thick: number,
+				color: string
+			): Part
+				return deco(
+					box(
+						name,
+						x,
+						surface + y,
+						z,
+						if alongZ then thick else w,
+						h,
+						if alongZ then w else thick,
+						color,
+						if name == "Kusen" then "Wood" else nil
+					),
+					"CutawayDetail"
+				)
+			end
+			pane("Jendela", 4, width, 4, 1.15, "BiruLaut").alpha = 0.35
+			pane("Kusen", 3.65, width + 0.6, 0.35, 1.4, "KayuJati")
+			pane("Kusen", 8, width + 0.6, 0.35, 1.4, "KayuJati")
+			pane("Kusen", 4, 0.25, 4, 1.25, "KayuJati")
+		end
+
 		if floor == 1 then
 			slab(48, 40, 0, 0)
 		else
@@ -80,28 +142,99 @@ function KosLayout.build(floors: number): { Part }
 			slab(48, 35.5, 0, 2.25)
 			slab(24 + STAIR_X, 4.5, (STAIR_X - 24) / 2, -17.75)
 			slab(24 - STAIR_END, 4.5, (STAIR_END + 24) / 2, -17.75)
+			-- Balok penutup tembok belakang di sisi lubang tangga
+			add(
+				box(
+					"DindingLuar",
+					(STAIR_X + STAIR_END) / 2,
+					base,
+					-19.5,
+					STAIR_END - STAIR_X,
+					1,
+					1,
+					"PutihKapur"
+				)
+			)
 			wall(12, 1, 0, 19.5, true) -- tanpa pintu depan di lantai atas
-		end
-		if floor < floors then
-			for step = 1, STEPS do
-				add(
-					"AnakTangga",
-					{ STEP_RUN, 1, 3.5 },
-					{ STAIR_X + (step - 0.5) * STEP_RUN, base + 1 + step - 0.5, -17.25 },
-					"KayuJati",
-					"Wood",
-					{ tag }
+			window(0, 19.5, 6, false)
+			-- Pagar lubang tangga
+			deco(
+				box("Pegangan", 10, surface + 3, -15.35, 16, 0.3, 0.2, "KayuJati", "Wood"),
+				"CutawayDetail"
+			)
+			for _, x in { 2.2, 10, 17.8 } do
+				deco(
+					box("Pegangan", x, surface, -15.35, 0.2, 3, 0.2, "KayuJati", "Wood"),
+					"CutawayDetail"
+				)
+			end
+			-- Balkon depan
+			deco(
+				box("Balkon", 0, base + 0.4, 22, 48, 0.6, 4, "BatuParas", "Slate"),
+				"CutawayDetail"
+			)
+			deco(
+				box("PagarBalkon", 0, surface + 3, 23.8, 48, 0.3, 0.3, "KayuJati", "Wood"),
+				"CutawayDetail"
+			)
+			for n = -8, 8 do
+				deco(
+					box("PagarBalkon", n * 2.95, surface, 23.8, 0.25, 3, 0.25, "KayuJati", "Wood"),
+					"CutawayDetail"
 				)
 			end
 		end
+
+		if floor < floors then
+			for step = 1, STEPS do
+				local x = STAIR_X + (step - 0.5) * STEP_RUN
+				add(
+					box(
+						"AnakTangga",
+						x,
+						surface + step - 1,
+						-17.25,
+						STEP_RUN,
+						1,
+						3.5,
+						"KayuJati",
+						"Wood"
+					)
+				)
+				if step % 2 == 1 then
+					deco(
+						box("Pegangan", x, surface + step, -15.65, 0.2, 3, 0.2, "KayuJati", "Wood"),
+						"CutawayDetail"
+					)
+					deco(
+						box(
+							"Pegangan",
+							x + STEP_RUN / 2,
+							surface + step + 3,
+							-15.65,
+							STEP_RUN * 2,
+							0.3,
+							0.3,
+							"KayuJati",
+							"Wood"
+						),
+						"CutawayDetail"
+					)
+				end
+			end
+		end
+
 		wall(1, 40, -23.5, 0, true)
 		wall(1, 40, 23.5, 0, true)
 		wall(46, 1, 0, -19.5, true)
 		wall(17, 1, -14.5, 19.5, true)
 		wall(17, 1, 14.5, 19.5, true)
+		for _, x in { -15, 15 } do
+			window(x, 19.5, 5, false)
+			window(x, -19.5, 5, false)
+		end
 
 		-- Kamar 1-1 depan kiri, 1-2 depan kanan, 1-3 belakang kiri, 1-4 belakang kanan.
-
 		local n = 0
 		for _, z in { 12, -4 } do
 			for _, side in { -1, 1 } do
@@ -109,28 +242,62 @@ function KosLayout.build(floors: number): { Part }
 				local roomId = `{floor}-{n}`
 				local segment = (16 - DOOR) / 2
 				for _, dz in { -1, 1 } do
-					wall(0.5, segment, side * 6.25, z + dz * (DOOR + segment) / 2)
+					local centre = z + dz * (DOOR + segment) / 2
+					-- Berhenti di muka dalam tembok depan (z = 19)
+					local from, to = centre - segment / 2, math.min(centre + segment / 2, 19)
+					wall(0.5, to - from, side * 6.25, (from + to) / 2)
 				end
+				window(side * 23.5, z, 5, true)
+
+				-- Ambang & daun pintu (terbuka ke dalam kamar)
+				add(
+					box(
+						"DindingDalam",
+						side * 6.25,
+						surface + DOOR_HEIGHT,
+						z,
+						0.5,
+						WALL_HEIGHT - DOOR_HEIGHT,
+						DOOR,
+						"PutihKapur"
+					),
+					"CutawayDetail"
+				)
+				deco(
+					box(
+						"PintuKamar",
+						side * 8.8,
+						surface,
+						z + 2.35,
+						4.6,
+						DOOR_HEIGHT - 0.2,
+						0.3,
+						"KayuJati",
+						"Wood"
+					),
+					"CutawayWall"
+				)
+				local knob =
+					Shapes.ball("Gagang", side * 10.4, surface + 3.8, z + 2.05, 0.35, "EmasPrada")
+				deco(knob, "CutawayDetail")
+				deco(
+					box("LampuPlafon", side * 15, surface + 12.6, z, 3, 0.4, 3, "PanelKrem"),
+					"CutawayDetail"
+				)
+				deco(box("Keset", side * 5.2, surface, z, 1.6, 0.06, 3.2, "AlangAlang", "Wood"))
+				deco(box("LantaiKamar", side * 15, surface, z, 16.9, 0.04, 15.4, "Pasir", "Wood"))
 
 				local hitbox = add(
-					"RoomHitbox",
-					{ 18, WALL_HEIGHT, 16 },
-					{ side * 15, wallY, z },
-					"PutihKapur",
-					"SmoothPlastic",
-					{ tag, "RoomHitbox" }
+					box("RoomHitbox", side * 15, surface, z, 18, WALL_HEIGHT, 16, "PutihKapur"),
+					"RoomHitbox"
 				)
 				hitbox.collide = false
 				hitbox.invisible = true
 				hitbox.roomId = roomId
 
 				local tint = add(
-					"RoomTint",
-					{ 17, 0.1, 15 },
-					{ side * 15, base + 1.05, z },
-					"PutihKapur",
-					"SmoothPlastic",
-					{ tag, "RoomTint" }
+					box("RoomTint", side * 15, base + 1, z, 17, 0.1, 15, "PutihKapur"),
+					"RoomTint"
 				)
 				tint.collide = false
 				tint.invisible = true
@@ -141,17 +308,91 @@ function KosLayout.build(floors: number): { Part }
 			wall(17, 0.5, side * 14.5, 4)
 			wall(17, 0.5, side * 14.5, -12)
 		end
+
+		if floor == 1 then
+			-- Pintu utama: kusen + dua daun terbuka
+			for _, side in { -1, 1 } do
+				add(
+					box("Kusen", side * 5, surface, 19.5, 2, DOOR_HEIGHT, 1.2, "KayuJati", "Wood"),
+					"CutawayWall"
+				)
+				deco(
+					box(
+						"PintuDepan",
+						side * 3.85,
+						surface,
+						17.1,
+						0.3,
+						DOOR_HEIGHT - 0.2,
+						3.8,
+						"KayuJati",
+						"Wood"
+					),
+					"CutawayWall"
+				)
+			end
+			add(
+				box(
+					"DindingLuar",
+					0,
+					surface + DOOR_HEIGHT,
+					19.5,
+					12,
+					WALL_HEIGHT - DOOR_HEIGHT,
+					1,
+					"PutihKapur"
+				),
+				"CutawayDetail"
+			)
+
+			-- Teras dengan kursi, meja, dan pot
+			add(box("Teras", 0, GROUND, 21.75, 48, 0.5, 3.5, "BatuParas", "Slate"))
+			local porch = GROUND + 0.5
+			for _, x in { -17, -11 } do
+				for _, dx in { -0.65, 0.65 } do
+					for _, dz in { -0.5, 0.5 } do
+						deco(
+							box(
+								"Kursi",
+								x + dx,
+								porch,
+								21.9 + dz,
+								0.2,
+								0.75,
+								0.2,
+								"KayuJati",
+								"Wood"
+							)
+						)
+					end
+				end
+				deco(box("Kursi", x, porch + 0.75, 21.9, 1.6, 0.2, 1.4, "KayuJati", "Wood"))
+				deco(box("Kursi", x, porch + 0.95, 21.2, 1.6, 1.8, 0.2, "KayuJati", "Wood"))
+			end
+			deco(Shapes.tube("MejaTeras", -14, porch, 22, 0.4, 1.5, "KayuJati", "Wood"))
+			deco(Shapes.tube("MejaTeras", -14, porch + 1.5, 22, 2.4, 0.25, "KayuJati", "Wood"))
+			for _, x in { 9, 20 } do
+				deco(Shapes.tube("Pot", x, porch, 21.8, 1.8, 1.4, "BataMerah", "Brick"))
+				deco(Shapes.ball("Tanaman", x, porch + 1.1, 21.8, 2.2, "HijauSawah", "Grass"))
+			end
+			-- Kanopi teras (lantai 2 ke atas memakai balkon sebagai atapnya)
+			if floors == 1 then
+				deco(
+					box("Atap", 0, GROUND + 11.5, 22.55, 50, 0.6, 5, "BataMerah", "Brick"),
+					"CutawayDetail"
+				)
+			end
+			for _, x in { -23.4, 23.4 } do
+				local height = if floors == 1 then 11.5 else FLOOR_HEIGHT + 0.4
+				add(
+					box("Tiang", x, GROUND, 23.6, 0.8, height, 0.8, "KayuJati", "Wood"),
+					"CutawayDetail"
+				)
+			end
+		end
 	end
 
-	add(
-		"Atap",
-		{ 50, 1, 42 },
-		{ 0, GROUND + floors * FLOOR_HEIGHT + 0.5, 0 },
-		"BataMerah",
-		"Brick",
-		{ "Roof" }
-	)
-
+	roof(parts, GROUND + floors * FLOOR_HEIGHT, flatRoof == true)
 	return parts
 end
 
@@ -211,41 +452,6 @@ function KosLayout.land(slot: number, business: string?, level: number?, ready: 
 	end
 	add("AtapKios", { 18, 1, 20 }, 0, 9.2, 0, ROOF_COLORS[level or 1], "Wood")
 	add("PapanUsaha", { 1, 3, 10 }, -back * 9.5, 8, 0, "OranyeSenja", "SmoothPlastic")
-	return parts
-end
-
--- Warna perabot per level 1–5
-local LEVEL_COLORS = { "KayuJati", "AlangAlang", "BiruLaut", "BataMerah", "EmasPrada" }
-
--- Perabot yang sudah dibeli di satu kamar. Jalur pintu ke tengah dibiarkan kosong.
-function KosLayout.furnish(roomId: string, facilities: { [string]: number }): { Part }
-	local floorText, indexText = roomId:match("^(%d+)-(%d+)$")
-	local floor, index = tonumber(floorText) :: number, tonumber(indexText) :: number
-	local side = if index % 2 == 1 then -1 else 1
-	local roomZ = if index <= 2 then 12 else -4
-	local base = GROUND + (floor - 1) * FLOOR_HEIGHT + 1
-
-	local parts: { Part } = {}
-	local function item(key: string, name: string, size: { number }, x: number, z: number)
-		local level = facilities[key] or 0
-		if level > 0 then
-			table.insert(parts, {
-				name = name,
-				size = size,
-				pos = { side * x, base + size[2] / 2, roomZ + z },
-				color = LEVEL_COLORS[level],
-				material = "SmoothPlastic",
-				collide = true,
-				tags = { `Floor_{floor}` },
-			})
-		end
-	end
-
-	item("kasur", "Kasur", { 4, 1 + 0.3 * (facilities.kasur or 0), 8 }, 21, -3.5)
-	item("lemari", "Lemari", { 3, 7, 4 }, 21.5, 5)
-	item("meja", "Meja", { 4, 2.5, 3 }, 15, 6)
-	item("ac", "AC", { 2, 4, 2 }, 22, 2)
-	item("kamarMandi", "KamarMandi", { 5, 3, 5 }, 10, -5)
 	return parts
 end
 
