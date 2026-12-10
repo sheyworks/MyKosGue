@@ -112,6 +112,7 @@ function Session.push(player: Player, report: any?)
 			income = Business.monthlyIncome(data, business, month),
 		}
 	end
+	player:SetAttribute("Level", data.level) -- dibaca peta kota pemain lain
 	stateEvent:FireClient(player, {
 		landSlots = data.landSlots,
 		landPrice = data.district and Business.landPrice(data),

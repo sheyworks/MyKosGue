@@ -1,6 +1,6 @@
 --!strict
 -- Mode Denah: kamera dari atas, atap hilang, dinding dipotong, warna status, tap kamar.
--- shortcut: belum ada Mode Kota, tambahkan bersama peta kota (tahap 7).
+-- Zoom keluar melewati batas = pindah ke Mode Kota (UI/CityMap, lewat atribut "BukaKota").
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -219,6 +219,7 @@ local function exit()
 	end
 	active = false
 	session += 1
+	player:SetAttribute("Denah", false)
 	RunService:UnbindFromRenderStep("Denah")
 	restore()
 	showFloorButtons(false)
@@ -244,6 +245,7 @@ local function enter()
 	end
 	active = true
 	session += 1
+	player:SetAttribute("Denah", true)
 	local mine = session
 	plot = model
 	center = (model:GetAttribute("Origin") :: Vector3) + Vector3.new(0, 1.4, 0)
@@ -272,6 +274,15 @@ local function toggle()
 	else
 		enter()
 	end
+end
+
+local function setZoom(value: number)
+	if value > MAX_ZOOM + 20 then
+		exit()
+		player:SetAttribute("BukaKota", os.clock())
+		return
+	end
+	zoom = math.clamp(value, MIN_ZOOM, MAX_ZOOM)
 end
 
 local function drag(delta: Vector2)
@@ -324,7 +335,7 @@ local function bindInput()
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
-			zoom = math.clamp(zoom - input.Position.Z * 10, MIN_ZOOM, MAX_ZOOM)
+			setZoom(zoom - input.Position.Z * 25)
 		elseif input.UserInputType == Enum.UserInputType.MouseMovement and rotating then
 			yaw -= input.Delta.X * 0.005
 			pitch = math.clamp(pitch + input.Delta.Y * 0.005, MIN_PITCH, MAX_PITCH)
@@ -360,7 +371,7 @@ local function bindInput()
 		if state == Enum.UserInputState.Begin then
 			startZoom = zoom
 		end
-		zoom = math.clamp(startZoom / scale, MIN_ZOOM, MAX_ZOOM)
+		setZoom(startZoom / scale)
 	end)
 	UserInputService.TouchRotate:Connect(function(_, rotation, _, state, processed)
 		if not active or processed then

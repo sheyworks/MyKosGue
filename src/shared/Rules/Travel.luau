@@ -6,6 +6,8 @@ local Landmarks = require("../Config/Landmarks")
 
 local Travel = {}
 
+local SACRED_MARGIN = 24 -- halaman luar pura ikut tanpa skuter
+
 export type Rect = { x: number, z: number, w: number, d: number }
 
 local rects: { Rect } = {}
@@ -48,7 +50,7 @@ end
 
 function Travel.inSacred(x: number, z: number): boolean
 	for _, landmark in Landmarks.list do
-		if landmark.sacred and inside(landmark, x, z, 0) then
+		if landmark.sacred and inside(landmark, x, z, SACRED_MARGIN) then
 			return true
 		end
 	end

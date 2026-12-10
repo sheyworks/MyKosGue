@@ -81,6 +81,7 @@ check("di luar jalan", Travel.canRide(400, 100, false), "road")
 check("Nyepi tidak boleh", Travel.canRide(0, -300, true), "nyepi")
 local pura = Landmarks.list.pura_karang
 check("area pura", Travel.inSacred(pura.x, pura.z), true)
+check("halaman luar pura", Travel.inSacred(pura.x, pura.z + pura.d / 2 + 20), true)
 check("pantai bukan area pura", Travel.inSacred(Landmarks.list.pantai_kuta.x, 630), false)
 
 -- Greybox

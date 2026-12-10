@@ -29,6 +29,10 @@ local MESSAGES: { [string]: string } = {
 	refused = "Belum mau bayar",
 	full = "Kawasan ini penuh",
 	limited = "Pelan-pelan",
+	road = "Panggil skuter di jalan",
+	nyepi = "Nyepi: skuter istirahat dulu",
+	sacred = "Area pura: jalan kaki ya",
+	stop = "Dekati halte dulu",
 	owned = "Sudah aktif",
 	active = "Pinjaman itu masih berjalan",
 	land = "Beli lahan dulu",
@@ -484,6 +488,10 @@ end
 
 function HudController.focus(roomId: string?)
 	focus(roomId)
+end
+
+function HudController.invoke(name: string, ...: any): string
+	return invoke(name, ...)
 end
 
 function HudController.addButton(text: string, width: number, onClick: () -> ()): TextButton
