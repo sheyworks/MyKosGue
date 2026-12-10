@@ -217,5 +217,31 @@ for z = bandara.z - 24, bandara.z + 6 do
 	check("pintu terminal terbuka", blockedAt("bandara", bandara.x - 40, z), false)
 end
 
+-- Bale banjar & candi bentar: satu per kawasan, tidak menghalangi apa pun
+local dressing = CityLayout.dressing(City.banjar, City.gates)
+local function named(name: string): number
+	local total = 0
+	for _, piece in dressing.parts do
+		if piece.name == name then
+			total += 1
+		end
+	end
+	return total
+end
+check("5 bale banjar", named("LantaiBanjar"), 5)
+check("5 candi bentar", named("AlasGapura"), 10)
+for _, piece in dressing.parts do
+	local rect = { x = piece.pos[1], z = piece.pos[3], w = piece.size[1], d = piece.size[3] }
+	for _, road in roads do
+		check(`{piece.name} tidak menutup jalan`, overlap(rect, road), false)
+	end
+	for _, plot in plots do
+		check(`{piece.name} tidak di dalam plot`, overlap(rect, plot), false)
+	end
+	for id, landmark in Landmarks.list do
+		check(`{piece.name} tidak menimpa {id}`, overlap(rect, landmark), false)
+	end
+end
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

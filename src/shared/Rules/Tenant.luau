@@ -39,6 +39,14 @@ function Tenant.roll(data: any, rng: () -> number): any
 	}
 end
 
+-- Wajah di atas kepala penghuni.
+function Tenant.face(mood: number): string
+	return if mood >= Economy.startMood
+		then "😊"
+		elseif mood >= Tenants.lateMood then "😐"
+		else "😠"
+end
+
 -- Filter otomatis: budget minimal `data.filter`% dari kamar kosong termurah.
 function Tenant.passes(data: any, candidate: any): boolean
 	if data.filter == 0 then

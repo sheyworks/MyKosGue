@@ -73,6 +73,52 @@ function CityLayout.build(
 	return groups
 end
 
+-- Bale banjar dan candi bentar. Bentuk sederhana, PERLU REVIEW BUDAYA.
+function CityLayout.dressing(banjar: { { number } }, gates: { any }): Group
+	local parts: { KosLayout.Part } = {}
+	for _, spot in banjar do
+		local x, z = spot[1], spot[2]
+		table.insert(parts, block("LantaiBanjar", x, 0, z, 24, 2, 18, "BataMerah", "Brick"))
+		for _, dx in { -10, 10 } do
+			for _, dz in { -7, 7 } do
+				table.insert(
+					parts,
+					block("TiangBanjar", x + dx, 2, z + dz, 1.5, 9, 1.5, "KayuJati", "Wood")
+				)
+			end
+		end
+		table.insert(parts, block("AtapBanjar", x, 11, z, 28, 2, 22, "AlangAlang", "Wood"))
+		table.insert(parts, block("AtapBanjar", x, 13, z, 18, 2, 12, "AlangAlang", "Wood"))
+		table.insert(parts, block("PapanCalon", x, 2, z - 8, 8, 5, 0.6, "KayuJati", "Wood"))
+	end
+	for _, gate in gates do
+		for _, side in { -1, 1 } do
+			-- Tiap sisi makin ramping ke atas, rata di sisi dalam (belah)
+			for step = 0, 3 do
+				local width = 6 - step * 1.3
+				local offset = side * (13 + width / 2)
+				local x = gate.x + (if gate.alongZ then offset else 0)
+				local z = gate.z + (if gate.alongZ then 0 else offset)
+				table.insert(
+					parts,
+					block(
+						if step == 0 then "AlasGapura" else "Gapura",
+						x,
+						step * 4,
+						z,
+						if gate.alongZ then width else 4,
+						4,
+						if gate.alongZ then 4 else width,
+						"BataMerah",
+						"Brick"
+					)
+				)
+			end
+		end
+	end
+	return { name = "Hiasan", parts = parts }
+end
+
 -- Penjor di tepi jalan, tampil saat Galungan. Bentuk greybox, PERLU REVIEW BUDAYA.
 function CityLayout.penjor(roadRects: { any }, plots: { any }, landmarks: { [string]: any }): Group
 	local function blocked(x: number, z: number): boolean

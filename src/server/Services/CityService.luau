@@ -101,6 +101,13 @@ function CityService.init()
 		spawn.Position = Vector3.new(70, 0.5, -190)
 		spawn.Anchored = true
 	end
+	local dressing = CityLayout.dressing(City.banjar :: any, City.gates :: any)
+	local trim = Instance.new("Model")
+	trim.Name = dressing.name
+	for _, spec in dressing.parts do
+		makePart(spec).Parent = trim
+	end
+	trim.Parent = folder
 	folder.Parent = workspace
 
 	-- Sawah menguning di bulan panen

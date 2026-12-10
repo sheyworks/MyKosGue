@@ -44,4 +44,21 @@ return table.freeze({
 		stop("monumen", "Monumen Dewata", 28, -190),
 	}),
 	stopRadius = 20,
+
+	-- Bale banjar tiap kawasan (di seberang jalan depan plot)
+	banjar = {
+		{ -60, 130 },
+		{ -660, 680 },
+		{ -660, 130 },
+		{ -60, -470 },
+		{ -60, 830 },
+	},
+	-- Candi bentar di pintu kawasan; `alongZ` = jalannya membujur utara-selatan
+	gates = {
+		{ x = 0, z = -110, alongZ = true }, -- Denpasar
+		{ x = -600, z = 400, alongZ = true }, -- Kuta
+		{ x = -380, z = 80, alongZ = false }, -- Canggu
+		{ x = 0, z = -420, alongZ = true }, -- Ubud
+		{ x = 0, z = 590, alongZ = true }, -- Jimbaran
+	},
 })

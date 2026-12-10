@@ -694,5 +694,10 @@ host.reputation = 100
 Social.like(fan, "43", host, 101)
 check("reputasi maksimal 100", host.reputation, 100)
 
+-- Gelembung mood
+check("senang", Tenant.face(70), "😊")
+check("biasa", Tenant.face(30), "😐")
+check("kesal", Tenant.face(29), "😠")
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

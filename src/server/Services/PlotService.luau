@@ -44,7 +44,8 @@ local function claim(
 	for _, plot in Plots do
 		if plot.id == plotId then
 			local origin = Vector3.new(plot.x, 0, plot.z)
-			models[player] = PlotBuilder.build(plotId, origin, data.buildings[1].floors)
+			models[player] =
+				PlotBuilder.build(plotId, plot.district, origin, data.buildings[1].floors)
 
 			local front = origin + Vector3.new(0, 4, 54)
 			player.CharacterAdded:Connect(function(character)

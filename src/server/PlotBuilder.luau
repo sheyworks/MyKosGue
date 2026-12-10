@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Businesses = require(ReplicatedStorage.Shared.Config.Businesses)
 local Palette = require(ReplicatedStorage.Shared.Palette)
+local Styles = require(ReplicatedStorage.Shared.Config.Styles)
+local Tenant = require(ReplicatedStorage.Shared.Rules.Tenant)
 local KosLayout = require("./KosLayout")
 
 local PlotBuilder = {}
@@ -25,8 +27,22 @@ local function makePart(spec: KosLayout.Part, origin: Vector3): Part
 	return part
 end
 
+local function bubble(head: Part, face: string)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(30, 30)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 2, 0)
+	gui.MaxDistance = 60
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Text = face
+	label.Parent = gui
+	gui.Parent = head
+end
+
 -- Dipanggil setiap State dikirim; bangun ulang hanya kalau isi kamar berubah.
-function PlotBuilder.furnish(model: Model, rooms: { any })
+function PlotBuilder.furnish(model: Model, rooms: { any }, tenants: { [string]: any })
 	local origin = model:GetAttribute("Origin") :: Vector3
 	local signature = {}
 	for _, room in rooms do
@@ -35,7 +51,9 @@ function PlotBuilder.furnish(model: Model, rooms: { any })
 			table.insert(owned, `{key}{level}`)
 		end
 		table.sort(owned)
-		table.insert(signature, `{room.id}:{table.concat(owned)}:{room.tenantId or ""}`)
+		local tenant = room.tenantId and tenants[room.tenantId]
+		local face = if tenant then Tenant.face(tenant.mood) else ""
+		table.insert(signature, `{room.id}:{table.concat(owned)}:{room.tenantId or ""}{face}`)
 	end
 	local key = table.concat(signature, "|")
 	if model:GetAttribute("Isi") == key then
@@ -54,6 +72,7 @@ function PlotBuilder.furnish(model: Model, rooms: { any })
 			local part = makePart(spec, origin)
 			if spec.name == "KepalaPenghuni" then
 				part.Shape = Enum.PartType.Ball
+				bubble(part, Tenant.face(tenants[room.tenantId].mood))
 			end
 			part.Parent = folder
 		end
@@ -155,6 +174,12 @@ function PlotBuilder.setFloors(model: Model, floors: number)
 
 	for _, spec in KosLayout.build(floors) do
 		local part = makePart(spec, origin)
+		local style = (Styles :: any)[model:GetAttribute("District") or ""]
+		local skin = style and style[spec.name]
+		if skin then
+			part.Color = (Palette :: any)[skin[1]]
+			part.Material = (Enum.Material :: any)[skin[2]]
+		end
 		if spec.invisible then
 			part.Transparency = 1
 			part.CanTouch = false
@@ -177,10 +202,11 @@ function PlotBuilder.setFloors(model: Model, floors: number)
 	end
 end
 
-function PlotBuilder.build(plotId: string, origin: Vector3, floors: number): Model
+function PlotBuilder.build(plotId: string, district: string, origin: Vector3, floors: number): Model
 	local model = Instance.new("Model")
 	model.Name = plotId
 	model:SetAttribute("Origin", origin)
+	model:SetAttribute("District", district)
 	PlotBuilder.setFloors(model, floors)
 
 	local folder = workspace:FindFirstChild("Plots")
