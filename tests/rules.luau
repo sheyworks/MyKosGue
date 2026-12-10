@@ -699,5 +699,68 @@ check("senang", Tenant.face(70), "😊")
 check("biasa", Tenant.face(30), "😐")
 check("kesal", Tenant.face(29), "😠")
 
+-- Progres offline: maks 8 jam, efisiensi 50%, tanpa hukuman
+do
+	local Offline = require("../src/shared/Rules/Offline")
+	local HOUR = 3600
+	local now = 1_000_000
+	local function rented(away: number, mood: number?)
+		local data = fresh()
+		check("offline: terima penghuni", Tenant.accept(data, candidate(data), "1-1"), "ok")
+		data.tenants[data.buildings[1].rooms[1].tenantId].mood = mood or 70
+		data.lastOnline = now - away
+		return data
+	end
+
+	local newcomer = fresh()
+	check("offline: pemain baru tidak dapat apa-apa", Offline.settle(newcomer, now, 1), nil)
+	check("offline: waktu terakhir tetap dicatat", newcomer.lastOnline, now)
+	local homeless = rented(HOUR)
+	homeless.district = nil
+	check("offline: belum punya kawasan", Offline.settle(homeless, now, 1), nil)
+	check("offline: pergi sebentar diabaikan", Offline.settle(rented(299), now, 1), nil)
+
+	local data = rented(HOUR)
+	local cash, played, earnedBefore = data.cash, data.daysPlayed, data.stats.totalEarned
+	local box, income, close = data.rentBox, data.monthIncome, data.daysSinceClose
+	data.adDays = 500
+	local report = Offline.settle(data, now, 1) :: any
+	local daily = Formulas.dailyRent(400_000, Formulas.rentSeasonMultiplier("denpasar", 1))
+	check("offline: 1 jam = 120 hari sewa", report.income, 120 * daily)
+	check("offline: efisiensi 50%", report.earned, math.floor((report.income - report.cost) * 0.5))
+	check("offline: ada biaya bulanan", report.cost > 0, true)
+	check("offline: uang masuk kas", data.cash, cash + report.earned)
+	check("offline: hari bangunan maju", data.daysPlayed, played + 120)
+	check("offline: brosur habis berjalan", data.adDays, 380)
+	check("offline: kotak sewa tetap", data.rentBox, box)
+	check("offline: tutup buku tidak maju", data.daysSinceClose, close)
+	-- supaya limit pinjaman bank tidak melonjak
+	check("offline: tidak dihitung pemasukan bulanan", data.monthIncome, income)
+	check("offline: tidak menaikkan total pendapatan", data.stats.totalEarned, earnedBefore)
+	check("offline: tidak dobel", Offline.settle(data, now, 1), nil)
+
+	local long = Offline.settle(rented(8 * HOUR), now, 1) :: any
+	local longer = Offline.settle(rented(100 * HOUR), now, 1) :: any
+	check("offline: dibatasi 8 jam", longer.earned, long.earned)
+	check("offline: lama pergi dilaporkan apa adanya", longer.away, 100 * HOUR)
+
+	local sulking = rented(HOUR, 10)
+	local report2 = Offline.settle(sulking, now, 1) :: any
+	check("offline: penghuni ngambek tidak bayar", report2.income, 0)
+	check(
+		"offline: tidak menambah hutang",
+		sulking.tenants[sulking.buildings[1].rooms[1].tenantId].debt,
+		0
+	)
+	check("offline: penghuni tidak pergi", next(sulking.tenants) ~= nil, true)
+
+	local broke = fresh()
+	broke.staff.satpam = true
+	broke.lastOnline = now - 8 * HOUR
+	local before = broke.cash
+	local report3 = Offline.settle(broke, now, 1) :: any
+	check("offline: rugi tidak memotong kas", broke.cash, before)
+	check("offline: dapatnya nol", report3.earned, 0)
+end
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

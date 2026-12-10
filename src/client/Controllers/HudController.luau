@@ -65,6 +65,7 @@ local list: ScrollingFrame
 local picker: Frame
 local report: Frame
 local reportText: TextLabel
+local reportTitle: TextLabel
 local eventCard: Frame
 local shownEvent: string? = nil
 
@@ -514,6 +515,7 @@ local function render(state: any)
 	book.Text = if waiting > 0 then `📖\nBuku ({waiting})` else "📖\nBuku Kos"
 	if state.report then
 		local r = state.report
+		reportTitle.Text = "Tutup Buku"
 		reportText.Text = `Pemasukan {money(r.income)}\nListrik & air {money(r.utility)}`
 			.. `\nPerawatan {money(r.maintenance)}\nGaji {money(r.salaries)}\nCicilan {money(
 				r.installments
@@ -527,6 +529,23 @@ local function render(state: any)
 			say("Awas, kas minus!")
 		end
 	end
+end
+
+-- Ringkasan progres offline, dipasang server sebagai atribut saat join
+local function showOffline()
+	local earned = player:GetAttribute("OfflineCash") :: number?
+	if not earned then
+		return
+	end
+	local away = player:GetAttribute("OfflineSeconds") :: number
+	reportTitle.Text = "Selamat Balik!"
+	reportText.Text = `Lo pergi {away // 3600} jam {away % 3600 // 60} menit.\n`
+		.. (if earned > 0
+			then `Kos tetap jalan:\n+{money(earned)}`
+			else "Belum ada untung.\nIsi kamar atau cek gaji staf.")
+		.. `\n\nOffline dihitung {Economy.offlineEfficiency * 100}%,`
+		.. ` maksimal {Economy.offlineMaxHours} jam.`
+	report.Visible = true
 end
 
 local function chooseDistrict(district: string, acceptFallback: boolean)
@@ -767,12 +786,15 @@ local function buildUi()
 		syncChrome()
 	end)
 
-	report = window(UDim2.fromOffset(320, 350))
+	report = window(UDim2.new(0.9, 0, 1, -8))
+	local limit = report:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
+	limit.MaxSize = Vector2.new(320, 350)
 	report.ZIndex = 3
-	make("TextLabel", report, { Text = "Tutup Buku", Size = UDim2.new(1, 0, 0, 40) }, "Title")
+	reportTitle = make("TextLabel", report, { Size = UDim2.new(1, 0, 0, 40) }, "Title")
 	reportText = make("TextLabel", report, {
 		Position = UDim2.fromOffset(0, 44),
 		Size = UDim2.new(1, 0, 1, -104),
+		TextSize = 16,
 	})
 	local closeButton = button(report, "Oke", 120, function()
 		report.Visible = false
@@ -817,6 +839,8 @@ function HudController.start()
 	remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local state = remotes:WaitForChild("State") :: RemoteEvent
 	state.OnClientEvent:Connect(render)
+	player:GetAttributeChangedSignal("OfflineCash"):Connect(showOffline)
+	showOffline()
 	while invoke("Sync") == "loading" do
 		task.wait(0.5)
 	end

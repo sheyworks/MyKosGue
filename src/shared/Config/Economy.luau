@@ -88,4 +88,5 @@ return table.freeze({
 
 	offlineMaxHours = 8,
 	offlineEfficiency = 0.5,
+	offlineMinSeconds = 300, -- tidak disebut di GDD: rejoin cepat tidak dihitung
 })
