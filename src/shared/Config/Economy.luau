@@ -83,7 +83,8 @@ return table.freeze({
 	}),
 
 	seizeAfterNegativeMonths = 3,
-	eventChancePerDay = 1, -- GDD: 1-2 kartu per hari; hanya satu yang menunggu jawaban
+	eventChancePerDay = 1,
+	likeReputation = 1, -- GDD: "reputasi kecil", 1x per pemain per hari -- GDD: 1-2 kartu per hari; hanya satu yang menunggu jawaban
 
 	offlineMaxHours = 8,
 	offlineEfficiency = 0.5,

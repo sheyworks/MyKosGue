@@ -682,5 +682,17 @@ check("semua kamar naik", many.buildings[1].rooms[4].facilities.kasur, 1)
 check("massal fasilitas terkunci", Build.massUpgrade(many, "ac"), "level")
 check("massal fasilitas palsu", Build.massUpgrade(many, "kolam"), "invalid")
 
+-- Like kos tetangga
+local Social = require("../src/shared/Rules/Social")
+local fan, host = fresh(), fresh()
+check("like pertama", Social.like(fan, "42", host, 100), "ok")
+check("reputasi tuan rumah +1", host.reputation, EconomyConfig.startReputation + 1)
+check("reputasi pemberi tetap", fan.reputation, EconomyConfig.startReputation)
+check("sekali per hari", Social.like(fan, "42", host, 100), "liked")
+check("besok boleh lagi", Social.like(fan, "42", host, 101), "ok")
+host.reputation = 100
+Social.like(fan, "43", host, 101)
+check("reputasi maksimal 100", host.reputation, 100)
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

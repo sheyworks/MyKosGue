@@ -23,6 +23,7 @@ Net.Remotes = table.freeze({
 	ToggleScooter = table.freeze({}),
 	TravelStop = table.freeze({ "string" }), -- id halte
 	VisitPlot = table.freeze({ "string" }), -- plotId
+	LikeKos = table.freeze({ "string" }), -- plotId
 	SetProfile = table.freeze({ "string", "string" }), -- Mami/Papi, nama kos
 	ChatTenant = table.freeze({ "string" }), -- roomId
 	EvictTenant = table.freeze({ "string" }), -- roomId

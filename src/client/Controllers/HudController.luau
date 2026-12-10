@@ -37,6 +37,7 @@ local MESSAGES: { [string]: string } = {
 	nyepi = "Nyepi: skuter istirahat dulu",
 	sacred = "Area pura: jalan kaki ya",
 	stop = "Dekati halte dulu",
+	liked = "Sudah kasih like hari ini",
 	name = "Nama harus 3-20 huruf",
 	cooldown = "Tunggu semenit sebelum ganti nama lagi",
 	filter = "Nama belum bisa dicek, coba lagi",

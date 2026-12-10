@@ -33,7 +33,9 @@ local center = Vector3.zero
 local pan = Vector3.zero
 local yaw, pitch, zoom = 0, math.rad(65), 80
 local rooms: { any } = {}
-local floors = 1
+local floors = 1 -- lantai gedung yang sedang dilihat
+local ownFloors = 1
+local foreign = false -- melihat kos pemain lain: tanpa status & aksi
 local shown: number? = 1 -- lantai yang dilihat; nil = tampilkan atap
 local floorButtons: { TextButton } = {}
 local cleanups: { () -> () } = {}
@@ -68,6 +70,23 @@ local function near(model: Model): boolean
 	return Vector2.new(dx, dz).Magnitude <= MAX_DISTANCE
 end
 
+-- Plot sendiri kalau dekat, kalau tidak plot pemain lain yang dekat.
+local function target(): (Model?, boolean)
+	local mine = ownPlot()
+	if mine and near(mine) then
+		return mine, false
+	end
+	local plots = workspace:FindFirstChild("Plots")
+	if plots then
+		for _, model in plots:GetChildren() do
+			if model:IsA("Model") and near(model) then
+				return model, true
+			end
+		end
+	end
+	return nil, false
+end
+
 local function floorOf(part: Instance): number?
 	for _, tag in CollectionService:GetTags(part) do
 		local floor = tag:match("^Floor_(%d+)$")
@@ -80,7 +99,7 @@ end
 
 local function paint()
 	local model = plot
-	if not model then
+	if not model or foreign then
 		return
 	end
 	local byId = {}
@@ -236,11 +255,11 @@ local function exit()
 end
 
 local function enter()
-	local model = ownPlot()
+	local model, other = target()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not model or not near(model) or not humanoid or not root or not root:IsA("BasePart") then
+	if not model or not humanoid or not root or not root:IsA("BasePart") then
 		return
 	end
 	active = true
@@ -248,6 +267,8 @@ local function enter()
 	player:SetAttribute("Denah", true)
 	local mine = session
 	plot = model
+	foreign = other
+	floors = if other then (model:GetAttribute("Floors") :: number?) or 1 else ownFloors
 	center = (model:GetAttribute("Origin") :: Vector3) + Vector3.new(0, 1.4, 0)
 	pan, yaw, pitch, zoom = Vector3.zero, 0, math.rad(65), 80
 	root.Anchored = true
@@ -292,7 +313,7 @@ end
 
 local function tap(position: Vector2)
 	local model = plot
-	if not model then
+	if not model or foreign then
 		return
 	end
 	local hitboxes = {}
@@ -427,9 +448,10 @@ function DenahController.start()
 	local state = remotes:WaitForChild("State") :: RemoteEvent
 	state.OnClientEvent:Connect(function(newState)
 		rooms = newState.rooms
-		local built = newState.floors ~= floors
-		floors = newState.floors
-		if active then
+		local built = newState.floors ~= ownFloors
+		ownFloors = newState.floors
+		if active and not foreign then
+			floors = ownFloors
 			-- Server bisa membangun ulang perabot atau seluruh gedung: terapkan lagi tampilannya
 			if built then
 				shown = floors
