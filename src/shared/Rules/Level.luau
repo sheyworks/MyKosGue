@@ -3,6 +3,7 @@
 
 local Levels = require("../Config/Levels")
 local Formulas = require("../Formulas")
+local Loan = require("./Loan")
 
 local Level = {}
 
@@ -17,13 +18,15 @@ function Level.buildingValue(data: any): number
 	return value
 end
 
+-- Total aset: kas + bangunan - sisa pinjaman (supaya syarat level tidak bisa dipenuhi dengan berutang).
+function Level.assets(data: any): number
+	return data.cash + Level.buildingValue(data) - Loan.outstanding(data)
+end
+
 local function meets(data: any, level: number): boolean
 	local need = (Levels.requirements :: any)[level]
 	return not need
-		or (
-			data.buildings[1].floors >= need.floors
-			and data.cash + Level.buildingValue(data) >= need.assets
-		)
+		or (data.buildings[1].floors >= need.floors and Level.assets(data) >= need.assets)
 end
 
 -- XP tetap menumpuk saat syarat belum terpenuhi.

@@ -9,6 +9,7 @@ local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local PlotBuilder = require("./PlotBuilder")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Economy = require(ReplicatedStorage.Shared.Rules.Economy)
+local Loan = require(ReplicatedStorage.Shared.Rules.Loan)
 local DataService = require("./Services/DataService")
 
 local MAX_PLOT_DISTANCE = 80
@@ -64,7 +65,19 @@ function Session.push(player: Player, report: any?)
 			})
 		end
 	end
+	local loans = {}
+	for _, loan in data.loans do
+		table.insert(loans, {
+			kind = loan.kind,
+			monthsLeft = loan.monthsLeft,
+			installment = Loan.installment(loan),
+		})
+	end
 	stateEvent:FireClient(player, {
+		staff = data.staff,
+		adDays = data.adDays,
+		loans = loans,
+		bankLimit = Loan.bankLimit(data),
 		district = data.district,
 		cash = data.cash,
 		reputation = data.reputation,

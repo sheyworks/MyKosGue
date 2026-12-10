@@ -43,7 +43,9 @@ function TenantService.tick(player: Player, data: any, nyepi: boolean)
 	if nyepi then
 		return
 	end
-	local days = (waiting[player] or random:NextInteger(1, Tenants.candidateDaysMax)) - 1
+	-- Brosur aktif: calon datang 2x lebih sering
+	local speed = if data.adDays > 0 then 2 else 1
+	local days = (waiting[player] or random:NextInteger(1, Tenants.candidateDaysMax)) - speed
 	if days <= 0 and #list(player) < Tenants.maxCandidates then
 		table.insert(list(player), Tenant.roll(data, rng))
 		days = random:NextInteger(1, Tenants.candidateDaysMax)

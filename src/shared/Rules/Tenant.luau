@@ -6,6 +6,7 @@ local Levels = require("../Config/Levels")
 local Tenants = require("../Config/Tenants")
 local Formulas = require("../Formulas")
 local Level = require("./Level")
+local Staff = require("./Staff")
 
 local Tenant = {}
 
@@ -56,7 +57,7 @@ function Tenant.accept(data: any, candidate: any, roomId: string): string
 		job = candidate.job,
 		trait = candidate.trait,
 		budget = candidate.budget,
-		mood = Economy.startMood,
+		mood = math.min(Economy.startMood + Staff.moodBonus(data), 100),
 		closeness = 0,
 		debt = 0,
 		lateDays = 0,

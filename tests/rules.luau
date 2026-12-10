@@ -4,6 +4,8 @@ local Economy = require("../src/shared/Rules/Economy")
 local EconomyConfig = require("../src/shared/Config/Economy")
 local Formulas = require("../src/shared/Formulas")
 local Level = require("../src/shared/Rules/Level")
+local Loan = require("../src/shared/Rules/Loan")
+local Staff = require("../src/shared/Rules/Staff")
 local Tenant = require("../src/shared/Rules/Tenant")
 local Schema = require("../src/server/Schema")
 
@@ -41,7 +43,8 @@ v1.version, v1.rentBox, v1.monthIncome, v1.daysPlayed, v1.nextTenantId, v1.close
 	1, nil, nil, nil, nil, nil
 v1.cash = 123
 local v2 = Schema.migrate(v1)
-check("migrasi ke 2", v2.version, 2)
+check("migrasi ke versi terbaru", v2.version, Schema.template(EconomyConfig).version)
+check("iklan ditambah", v2.adDays, 0)
 check("kotak sewa ditambah", v2.rentBox, 0)
 check("id penghuni ditambah", v2.nextTenantId, 1)
 check("kas lama utuh", v2.cash, 123)
@@ -199,6 +202,83 @@ for _ = 1, 360 do
 end
 check("kas bukan NaN", sim.cash == sim.cash, true)
 check("level naik dalam setahun", sim.level > 3, true)
+
+-- Staf
+local crew = fresh()
+local resident = candidate(crew)
+Tenant.accept(crew, resident, "1-1")
+check("wifi butuh Lv2", Staff.hire(crew, "wifi"), "level")
+crew.level = 9
+check("sewa wifi", Staff.hire(crew, "wifi"), "ok")
+check("biaya pasang wifi", crew.cash, 18_000_000)
+check("wifi menaikkan mood", crew.tenants[resident.id].mood, 80)
+check("tidak dobel", Staff.hire(crew, "wifi"), "owned")
+check("staf palsu", Staff.hire(crew, "dukun"), "invalid")
+check("satpam tanpa biaya pasang", Staff.hire(crew, "satpam"), "ok")
+check("penghuni baru dapat bonus", Staff.moodBonus(crew), 15)
+local newcomer = candidate(crew)
+Tenant.accept(crew, newcomer, "1-2")
+check("mood awal + bonus", crew.tenants[newcomer.id].mood, 85)
+check("gaji per bulan", Staff.salaries(crew), 3_300_000)
+check("berhentikan satpam", Staff.fire(crew, "satpam"), "ok")
+check("mood turun lagi", crew.tenants[newcomer.id].mood, 80)
+check("tidak punya", Staff.fire(crew, "satpam"), "invalid")
+local salaryReport = Economy.close(crew)
+check("gaji dipotong saat tutup buku", salaryReport.salaries, 300_000)
+check(
+	"total termasuk gaji",
+	salaryReport.total,
+	salaryReport.utility + salaryReport.maintenance + 300_000
+)
+
+-- Penjaga kos: sewa ditagih otomatis
+local guarded = fresh()
+Tenant.accept(guarded, candidate(guarded), "1-1")
+guarded.level = 7
+Staff.hire(guarded, "penjaga")
+Economy.tickDay(guarded, 5, always(0.99))
+check("kotak langsung kosong", guarded.rentBox, 0)
+check("uang masuk kas", guarded.cash, 20_000_000 + 13_333)
+
+-- Brosur
+local ad = fresh()
+check("pasang brosur", Staff.buyAd(ad), "ok")
+check("biaya brosur", ad.cash, 19_800_000)
+check("aktif 7 hari", ad.adDays, 7)
+check("masih aktif", Staff.buyAd(ad), "owned")
+Economy.tickDay(ad, 5, always(0.99))
+check("berkurang tiap hari", ad.adDays, 6)
+
+-- Pinjaman bank: plafon 6x pemasukan bulanan rata-rata
+local bank = fresh()
+check("belum ada riwayat", Loan.take(bank, "bank"), "limit")
+bank.closes, bank.stats.totalEarned, bank.monthIncome = 2, 4_500_000, 500_000
+check("plafon", Loan.bankLimit(bank), 12_000_000)
+check("pinjam bank", Loan.take(bank, "bank"), "ok")
+check("uang cair", bank.cash, 32_000_000)
+check("satu pinjaman per jenis", Loan.take(bank, "bank"), "active")
+check("cicilan pokok + bunga 2%", Loan.installment(bank.loans[1]), 1_240_000)
+check("utang mengurangi aset", Level.assets(bank), 20_000_000 + 15_000_000)
+check("jenis palsu", Loan.take(bank, "rentenir"), "invalid")
+local loanReport = Economy.close(bank)
+check("cicilan dipotong", loanReport.installments, 1_240_000)
+check("sisa tenor", bank.loans[1].monthsLeft, 11)
+for _ = 1, 11 do
+	Economy.close(bank)
+end
+check("lunas setelah 12 bulan", #bank.loans, 0)
+
+-- Pinjol: cair instan, telat bayar = teror (reputasi turun)
+local online = fresh()
+check("pinjol tanpa riwayat", Loan.take(online, "pinjol"), "ok")
+check("pinjol cair", online.cash, 25_000_000)
+check("cicilan pinjol 8%", Loan.installment(online.loans[1]), 2_066_667)
+local safe = Economy.close(online)
+check("bayar lancar tanpa teror", safe.terror, false)
+online.cash = 0
+local scary = Economy.close(online)
+check("telat = teror", scary.terror, true)
+check("reputasi -5", online.reputation, 45)
 
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

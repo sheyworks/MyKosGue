@@ -38,7 +38,7 @@ local new = Schema.migrate(old, steps, 2)
 check("versi naik", new and new.version, 2)
 check("field pindah", new and new.baru, 7)
 check("data asli utuh", old.lama, 7)
-check("versi sama", (Schema.migrate({ version = 2 }) :: any).version, 2)
+check("versi sama", (Schema.migrate({ version = 2 }, {}, 2) :: any).version, 2)
 check("versi lebih baru ditolak", Schema.migrate({ version = 99 }), nil)
 check("migrasi hilang ditolak", Schema.migrate({ version = 1 }, {}, 2), nil)
 check(

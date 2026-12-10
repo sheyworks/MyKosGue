@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Economy = require(ReplicatedStorage.Shared.Rules.Economy)
+local Loan = require(ReplicatedStorage.Shared.Rules.Loan)
 local DataService = require("./DataService")
 local TenantService = require("./TenantService")
 local Session = require("../Session")
@@ -62,6 +63,9 @@ end
 
 function EconomyService.init()
 	ProximityPromptService.PromptTriggered:Connect(onPrompt)
+	Session.action("TakeLoan", function(_, data, kind)
+		return Loan.take(data, kind)
+	end)
 	Net.handle("Sync", function(player: Player): string
 		local data = DataService.get(player)
 		if not data then

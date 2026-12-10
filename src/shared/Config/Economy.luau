@@ -30,19 +30,56 @@ return table.freeze({
 	landPerSlot = 10_000_000,
 	businessSlots = 6,
 
+	-- `mood` = bonus ke semua penghuni selama disewa
 	staff = table.freeze({
-		wifi = table.freeze({ unlock = 2, price = 2_000_000, monthly = 300_000 }),
-		cleaning = table.freeze({ unlock = 3, price = 0, monthly = 1_500_000 }),
-		parkiran = table.freeze({ unlock = 5, price = 5_000_000, monthly = 200_000 }),
-		penjaga = table.freeze({ unlock = 7, price = 0, monthly = 2_500_000 }),
-		satpam = table.freeze({ unlock = 9, price = 0, monthly = 3_000_000 }),
+		wifi = table.freeze({
+			name = "WiFi",
+			unlock = 2,
+			price = 2_000_000,
+			monthly = 300_000,
+			mood = 10,
+		}),
+		cleaning = table.freeze({
+			name = "Cleaning service",
+			unlock = 3,
+			price = 0,
+			monthly = 1_500_000,
+			mood = 0,
+		}),
+		parkiran = table.freeze({
+			name = "Parkiran",
+			unlock = 5,
+			price = 5_000_000,
+			monthly = 200_000,
+			mood = 5,
+		}),
+		penjaga = table.freeze({
+			name = "Penjaga kos",
+			unlock = 7,
+			price = 0,
+			monthly = 2_500_000,
+			mood = 0,
+		}),
+		satpam = table.freeze({
+			name = "Satpam",
+			unlock = 9,
+			price = 0,
+			monthly = 3_000_000,
+			mood = 5,
+		}),
 	}),
 
-	ads = table.freeze({ brosur = 200_000, aplikasi = 1_000_000, days = 7 }),
+	ads = table.freeze({ brosur = 200_000, days = 7 }),
 
 	loans = table.freeze({
 		bank = table.freeze({ monthlyRate = 0.02, months = 12, incomeMultiple = 6 }),
-		pinjol = table.freeze({ monthlyRate = 0.08, lateReputation = -5 }),
+		-- Jumlah & tenor pinjol tidak disebut di GDD
+		pinjol = table.freeze({
+			monthlyRate = 0.08,
+			months = 3,
+			amount = 5_000_000,
+			lateReputation = -5,
+		}),
 	}),
 
 	seizeAfterNegativeMonths = 3,

@@ -10,8 +10,9 @@ local Districts = require(Shared.Config.Districts) :: any
 local Economy = require(Shared.Config.Economy) :: any
 local Facilities = require(Shared.Config.Facilities) :: any
 local Formulas = require(Shared.Formulas) :: any
-local Levels = require(Shared.Config.Levels) :: any
 local Palette = require(Shared.Palette) :: any
+
+local Sections = require(script.Parent.Parent.UI.Sections) :: any
 
 local player = Players.LocalPlayer
 local money = Formulas.formatRupiah
@@ -28,7 +29,13 @@ local MESSAGES: { [string]: string } = {
 	refused = "Belum mau bayar",
 	full = "Kawasan ini penuh",
 	limited = "Pelan-pelan",
+	owned = "Sudah aktif",
+	active = "Pinjaman itu masih berjalan",
+	limit = "Belum ada plafon, tunggu tutup buku pertama",
 }
+
+local TABS = { "Kamar", "Gedung", "Keuangan" }
+local tab = "Kamar"
 
 local gui: ScreenGui
 local status: TextLabel
@@ -41,6 +48,7 @@ local reportText: TextLabel
 
 local remotes: Instance
 local focus: (roomId: string?) -> ()
+local draw: (state: any) -> ()
 
 local lastState: any = nil
 local focused: string? = nil -- kamar yang sedang dipilih di Mode Denah
@@ -145,7 +153,7 @@ local function row(parent: Instance, order: number): Frame
 	return frame
 end
 
-local function draw(state: any)
+function draw(state: any) -- dideklarasikan di atas
 	status.Text = `{money(state.cash)}  •  Lv{state.level} ({state.xp}/{state.xpToNext} XP)  •  Reputasi {state.reputation}`
 		.. `\nTanggal {ReplicatedStorage:GetAttribute("Day")}/{ReplicatedStorage:GetAttribute(
 			"Month"
@@ -162,6 +170,31 @@ local function draw(state: any)
 	local function nextOrder(): number
 		order += 1
 		return order
+	end
+
+	if not focused then
+		local tabs = row(list, nextOrder())
+		for _, name in TABS do
+			button(tabs, (if name == tab then "● " else "") .. name, 110, function()
+				tab = name
+				draw(lastState)
+			end)
+		end
+		local kit = {
+			list = list,
+			next = nextOrder,
+			label = label,
+			row = row,
+			button = button,
+			invoke = invoke,
+		}
+		if tab == "Gedung" then
+			Sections.building(kit, state)
+			return
+		elseif tab == "Keuangan" then
+			Sections.finance(kit, state)
+			return
+		end
 	end
 
 	-- Kartu kamar: hanya kamar itu; calon ditampilkan kalau kamarnya kosong
@@ -202,20 +235,6 @@ local function draw(state: any)
 		button(actions, "Tolak", 80, function()
 			invoke("RejectTenant", candidate.id)
 		end)
-	end
-
-	if not focused and state.floors < Economy.maxFloors then
-		local nextFloor = state.floors + 1
-		local unlock = Levels.floorUnlocks[nextFloor]
-		label(list, "Gedung", nextOrder(), "Title")
-		if state.level < unlock then
-			label(list, `🔒 Lantai {nextFloor} terbuka di Lv{unlock}`, nextOrder())
-		else
-			local cost = money(Formulas.floorCost(nextFloor))
-			button(row(list, nextOrder()), `Bangun lantai {nextFloor} • {cost}`, 240, function()
-				invoke("AddFloor")
-			end)
-		end
 	end
 
 	label(list, "Kamar", nextOrder(), "Title")
@@ -259,9 +278,14 @@ local function render(state: any)
 	if state.report then
 		local r = state.report
 		reportText.Text = `Pemasukan {money(r.income)}\nListrik & air {money(r.utility)}`
-			.. `\nPerawatan {money(r.maintenance)}\nLaba {money(r.profit)}\nKas {money(r.cash)}`
+			.. `\nPerawatan {money(r.maintenance)}\nGaji {money(r.salaries)}\nCicilan {money(
+				r.installments
+			)}`
+			.. `\nLaba {money(r.profit)}\nKas {money(r.cash)}`
 		report.Visible = true
-		if r.cash < 0 then
+		if r.terror then
+			say("Diteror penagih pinjol! Reputasi turun")
+		elseif r.cash < 0 then
 			say("Awas, kas minus!")
 		end
 	end
@@ -367,7 +391,7 @@ local function buildUi()
 		end)
 	end
 
-	report = window(UDim2.fromOffset(320, 260))
+	report = window(UDim2.fromOffset(320, 320))
 	report.ZIndex = 3
 	make("TextLabel", report, { Text = "Tutup Buku", Size = UDim2.new(1, 0, 0, 40) }, "Title")
 	reportText = make("TextLabel", report, {

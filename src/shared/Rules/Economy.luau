@@ -6,6 +6,8 @@ local Levels = require("../Config/Levels")
 local Tenants = require("../Config/Tenants")
 local Formulas = require("../Formulas")
 local Level = require("./Level")
+local Loan = require("./Loan")
+local Staff = require("./Staff")
 
 local Economy = {}
 
@@ -22,6 +24,15 @@ end
 local function leave(data: any, room: any)
 	data.tenants[room.tenantId] = nil
 	room.tenantId = nil
+end
+
+function Economy.collectBox(data: any): number
+	local amount = data.rentBox
+	data.rentBox = 0
+	data.cash += amount
+	data.monthIncome += amount
+	data.stats.totalEarned += amount
+	return amount
 end
 
 function Economy.tickDay(data: any, month: number, rng: () -> number)
@@ -50,18 +61,13 @@ function Economy.tickDay(data: any, month: number, rng: () -> number)
 	-- Kotak sewa penuh: kelebihan sewa hangus
 	local capacity = math.max(daily * Config.rentBoxDays, data.rentBox)
 	data.rentBox = math.min(data.rentBox + paid, capacity)
+	if data.staff.penjaga then
+		Economy.collectBox(data)
+	end
+	data.adDays = math.max(data.adDays - 1, 0)
 	data.daysPlayed += 1
 	data.daysSinceClose += 1
 	Level.addXp(data, Levels.xp.day)
-end
-
-function Economy.collectBox(data: any): number
-	local amount = data.rentBox
-	data.rentBox = 0
-	data.cash += amount
-	data.monthIncome += amount
-	data.stats.totalEarned += amount
-	return amount
 end
 
 function Economy.daysUntilClose(data: any): number
@@ -83,10 +89,16 @@ function Economy.close(data: any)
 	end)
 	local utility = Formulas.utilityCost(occupied, ac)
 	local maintenance = Formulas.maintenanceCost(Level.buildingValue(data), 0, data.district)
-	local total = utility + maintenance
+	local salaries = Staff.salaries(data)
+	local installments, online = Loan.payMonth(data)
+	local total = utility + maintenance + salaries + installments
 	local income = data.monthIncome
 
 	data.cash -= total
+	local terror = online and data.cash < 0
+	if terror then
+		data.reputation = math.max(data.reputation + Config.loans.pinjol.lateReputation, 0)
+	end
 	data.negativeMonths = if data.cash < 0 then data.negativeMonths + 1 else 0
 	if income > total then
 		Level.addXp(data, Levels.xp.profitableClose)
@@ -106,6 +118,9 @@ function Economy.close(data: any)
 		income = income,
 		utility = utility,
 		maintenance = maintenance,
+		salaries = salaries,
+		installments = installments,
+		terror = terror,
 		total = total,
 		profit = income - total,
 		cash = data.cash,
