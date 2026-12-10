@@ -24,7 +24,7 @@ local MESSAGES: { [string]: string } = {
 	level = "Level belum cukup",
 	max = "Sudah level maksimum",
 	occupied = "Kamar sudah terisi",
-	wait = "Sudah ditagih hari ini",
+	wait = "Tunggu besok",
 	paid = "Hutang lunas!",
 	refused = "Belum mau bayar",
 	full = "Kawasan ini penuh",
@@ -47,6 +47,8 @@ local list: ScrollingFrame
 local picker: Frame
 local report: Frame
 local reportText: TextLabel
+local eventCard: Frame
+local shownEvent: string? = nil
 
 local remotes: Instance
 local focus: (roomId: string?) -> ()
@@ -254,6 +256,11 @@ function draw(state: any) -- dideklarasikan di atas
 		label(list, `Kamar {room.id} • sewa {money(room.price)}\n{info}`, nextOrder())
 
 		local actions = row(list, nextOrder())
+		if tenant then
+			button(actions, `Ngobrol (akrab {tenant.closeness})`, 150, function()
+				invoke("ChatTenant", room.id)
+			end)
+		end
 		if tenant and tenant.debt > 0 then
 			for _, method in { "halus", "tegas", "keras" } do
 				button(actions, `Tagih {method}`, 110, function()
@@ -277,9 +284,39 @@ function draw(state: any) -- dideklarasikan di atas
 	end
 end
 
+-- Kartu event di bawah layar; dibangun ulang hanya kalau kartunya berganti.
+local function showEvent(event: any)
+	local id = event and event.id
+	if id == shownEvent then
+		return
+	end
+	shownEvent = id
+	eventCard.Visible = event ~= nil and not panel.Visible
+	for _, child in eventCard:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	if not event then
+		return
+	end
+	label(eventCard, event.title, 1, "Title")
+	label(eventCard, event.text, 2)
+	local actions = row(eventCard, 3)
+	for index, choice in event.choices do
+		local cost = if choice.cash
+			then ` ({if choice.cash > 0 then "+" else ""}{money(choice.cash)})`
+			else ""
+		button(actions, choice.label .. cost, 190, function()
+			invoke("ChooseEvent", event.id, index)
+		end)
+	end
+end
+
 local function render(state: any)
 	lastState = state
 	draw(state)
+	showEvent(state.event)
 	if state.report then
 		local r = state.report
 		reportText.Text = `Pemasukan {money(r.income)}\nListrik & air {money(r.utility)}`
@@ -287,6 +324,7 @@ local function render(state: any)
 				r.installments
 			)}`
 			.. `\nLaba {money(r.profit)}\nKas {money(r.cash)}`
+			.. (if r.seized then `\n⚠ Disita bank: {r.seized}` else "")
 		report.Visible = true
 		if r.terror then
 			say("Diteror penagih pinjol! Reputasi turun")
@@ -396,7 +434,31 @@ local function buildUi()
 		end)
 	end
 
-	report = window(UDim2.fromOffset(320, 320))
+	eventCard = make("Frame", gui, {
+		-- Kiri atas: bawah kiri dipakai joystick HP
+		Position = UDim2.fromOffset(8, 72),
+		Size = UDim2.fromOffset(410, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Visible = false,
+		ZIndex = 2,
+	}, "Panel")
+	make(
+		"UIListLayout",
+		eventCard,
+		{ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }
+	)
+	make("UIPadding", eventCard, {
+		PaddingTop = UDim.new(0, 10),
+		PaddingBottom = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, 12),
+	})
+
+	-- Sembunyikan kartu selama Buku Kos / kartu kamar terbuka
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		eventCard.Visible = shownEvent ~= nil and not panel.Visible
+	end)
+
+	report = window(UDim2.fromOffset(320, 350))
 	report.ZIndex = 3
 	make("TextLabel", report, { Text = "Tutup Buku", Size = UDim2.new(1, 0, 0, 40) }, "Title")
 	reportText = make("TextLabel", report, {

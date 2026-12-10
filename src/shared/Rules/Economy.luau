@@ -1,6 +1,7 @@
 --!strict
 -- Sewa harian, kotak sewa, dan tutup buku.
 
+local Businesses = require("../Config/Businesses")
 local Config = require("../Config/Economy")
 local Levels = require("../Config/Levels")
 local Tenants = require("../Config/Tenants")
@@ -84,6 +85,42 @@ function Economy.closeDue(data: any): boolean
 	return Economy.daysUntilClose(data) == 0
 end
 
+-- Bank menyita aset termurah: satu usaha atau lantai teratas. Lantai 1 tidak pernah hilang.
+-- Nilainya dipakai menutup minus, tanpa kembalian.
+local function seize(data: any): string?
+	local building = data.buildings[1]
+	local name: string?, value, index = nil, math.huge, nil
+	for position, business in data.businesses do
+		local worth = Formulas.businessWorth(business.id, business.level)
+		if worth < value then
+			name, value, index = (Businesses.list :: any)[business.id].name, worth, position
+		end
+	end
+	if building.floors > 1 and Formulas.floorCost(building.floors) < value then
+		name, value, index = `Lantai {building.floors}`, Formulas.floorCost(building.floors), nil
+	end
+	if not name then
+		return nil
+	end
+
+	if index then
+		table.remove(data.businesses, index)
+	else
+		for position = #building.rooms, 1, -1 do
+			local room = building.rooms[position]
+			if tonumber(room.id:match("^(%d+)-")) == building.floors then
+				if room.tenantId then
+					leave(data, room)
+				end
+				table.remove(building.rooms, position)
+			end
+		end
+		building.floors -= 1
+	end
+	data.cash = math.min(data.cash + value, 0)
+	return name
+end
+
 function Economy.close(data: any)
 	local occupied, ac = 0, 0
 	eachOccupied(data, function(room)
@@ -110,6 +147,12 @@ function Economy.close(data: any)
 		Level.addXp(data, Levels.xp.profitableClose)
 	end
 
+	local seized: string? = nil
+	if data.negativeMonths >= Config.seizeAfterNegativeMonths then
+		seized = seize(data)
+		data.negativeMonths = 0
+	end
+
 	-- Sewa ikut harga pasar; yang tidak sanggup pindah
 	eachOccupied(data, function(room, tenant)
 		if Formulas.roomMarketPrice(room.facilities, data.district) > tenant.budget then
@@ -127,6 +170,7 @@ function Economy.close(data: any)
 		salaries = salaries,
 		installments = installments,
 		terror = terror,
+		seized = seized,
 		total = total,
 		profit = income - total,
 		cash = data.cash,

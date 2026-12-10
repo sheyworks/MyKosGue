@@ -83,6 +83,7 @@ return table.freeze({
 	}),
 
 	seizeAfterNegativeMonths = 3,
+	eventChancePerDay = 1, -- GDD: 1-2 kartu per hari; hanya satu yang menunggu jawaban
 
 	offlineMaxHours = 8,
 	offlineEfficiency = 0.5,

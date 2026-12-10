@@ -3,6 +3,7 @@ local Build = require("../src/shared/Rules/Build")
 local Business = require("../src/shared/Rules/Business")
 local Economy = require("../src/shared/Rules/Economy")
 local EconomyConfig = require("../src/shared/Config/Economy")
+local Event = require("../src/shared/Rules/Event")
 local Formulas = require("../src/shared/Formulas")
 local Level = require("../src/shared/Rules/Level")
 local Loan = require("../src/shared/Rules/Loan")
@@ -346,6 +347,150 @@ check("laundry biasa", Formulas.businessSeason("laundry", 5), 1)
 check("canggu sepi di luar musim turis", Formulas.demand("canggu", 2), 0.7)
 check("canggu musim turis", Formulas.demand("canggu", 7), 1)
 check("denpasar tetap", Formulas.demand("denpasar", 2), 1)
+
+-- Data event
+local ids, random, perDistrict = {}, 0, {}
+for _, event in Event.list do
+	check(`{event.id}: id unik`, ids[event.id], nil)
+	ids[event.id] = true
+	check(`{event.id}: 2-3 pilihan`, #event.choices >= 2 and #event.choices <= 3, true)
+	local free = false
+	for _, choice in event.choices do
+		free = free or ((choice.effects.cash or 0) >= 0 and not choice.effects.buyLand)
+	end
+	check(`{event.id}: ada pilihan tanpa biaya`, free, true)
+	local words = string.lower(`{event.title} {event.text}`)
+	check(`{event.id}: tidak menyentuh pura`, words:find("%f[%a]pura%f[%A]"), nil)
+	if event.weight > 0 then
+		random += 1
+		if event.requires.district then
+			perDistrict[event.requires.district] = true
+		end
+	end
+end
+for _, event in Event.list do
+	for _, choice in event.choices do
+		if choice.followUp then
+			check(`{event.id}: lanjutan ada`, ids[choice.followUp.id], true)
+		end
+	end
+end
+check("20 event acak", random, 20)
+for _, district in { "denpasar", "kuta", "canggu", "ubud", "jimbaran" } do
+	check(`event khas {district}`, perDistrict[district], true)
+end
+
+-- Syarat muncul
+local function has(data, month, id)
+	for _, entry in Event.pool(data, month, {}) do
+		if entry.event.id == id then
+			return true
+		end
+	end
+	return false
+end
+local town = fresh()
+check("tanpa penghuni tidak ada ultah", has(town, 5, "ultah"), false)
+local friend = candidate(town)
+Tenant.accept(town, friend, "1-1")
+check("ada penghuni", has(town, 5, "ultah"), true)
+check("monyet hanya Ubud", has(town, 5, "monyet_sandal"), false)
+check("banjir hanya musim hujan", has(town, 5, "banjir"), false)
+check("banjir di bulan 1", has(town, 1, "banjir"), true)
+check("makelar butuh Lv10", has(town, 5, "makelar_tanah"), false)
+check("maling tanpa satpam", has(town, 5, "maling_motor"), true)
+town.staff.satpam = true
+check("satpam mencegah maling", has(town, 5, "maling_motor"), false)
+local cooled = Event.pool(town, 5, { ultah = town.daysPlayed + 3 })
+check(
+	"cooldown",
+	(function()
+		for _, entry in cooled do
+			if entry.event.id == "ultah" then
+				return true
+			end
+		end
+		return false
+	end)(),
+	false
+)
+local picked = Event.roll(town, 5, {}, always(0))
+check("undian menghasilkan kartu", picked ~= nil and ids[picked.id], true)
+
+-- Menjawab
+local party = { id = "ultah", roomId = "1-1" }
+check("pilihan palsu", Event.resolve(town, party, 9, always(0)), "invalid")
+check("pilihan pecahan", Event.resolve(town, party, 1.5, always(0)), "invalid")
+check("event palsu", Event.resolve(town, { id = "x" }, 1, always(0)), "invalid")
+local before, xpBefore = town.cash, town.xp
+check("beli kue", Event.resolve(town, party, 1, always(0)), "ok")
+check("biaya kue", town.cash, before - 100_000)
+check("keakraban naik", town.tenants[friend.id].closeness, 20)
+check("xp event", town.xp, xpBefore + 10)
+town.cash = 0
+check("uang kurang", Event.resolve(town, party, 1, always(0)), "money")
+check("opsi gratis tetap bisa", Event.resolve(town, party, 2, always(0)), "ok")
+town.cash = 10_000_000
+local _, none = Event.resolve(town, { id = "bocor_atap" }, 2, always(0.99))
+check("tanpa lanjutan", none, nil)
+local _, worse = Event.resolve(town, { id = "bocor_atap" }, 2, always(0))
+check("atap makin parah", worse, "atap_parah")
+
+-- Pungli: menolak bisa menutup usaha 3 hari
+local extort = fresh()
+extort.level, extort.cash = 10, 100_000_000
+Business.buyLand(extort)
+Business.build(extort, "parkir")
+extort.daysPlayed = 20
+Event.resolve(extort, { id = "pungli" }, 2, always(0))
+check("usaha tutup 3 hari", extort.businesses[1].readyDay, 23)
+
+-- Makelar: diskon 20%
+local broker = fresh()
+broker.level, broker.cash = 10, 100_000_000
+check("beli lewat makelar", Event.resolve(broker, { id = "makelar_tanah" }, 1, always(0)), "ok")
+check("diskon 20%", broker.cash, 92_000_000)
+check("dapat petak", broker.landSlots, 1)
+
+-- Chat
+local talk = fresh()
+local buddy = candidate(talk)
+Tenant.accept(talk, buddy, "1-1")
+local chatXp = talk.xp
+check("ngobrol", Tenant.chat(talk, "1-1"), "ok")
+check("keakraban +5", talk.tenants[buddy.id].closeness, 5)
+check("xp chat", talk.xp, chatXp + 2)
+check("sekali sehari", Tenant.chat(talk, "1-1"), "wait")
+check("kamar kosong", Tenant.chat(talk, "1-2"), "invalid")
+
+-- Sita aset: minus 3 bulan berturut-turut
+local broke = fresh()
+broke.level, broke.cash = 12, 100_000_000
+Build.addFloor(broke)
+Business.buyLand(broke)
+Business.build(broke, "angkringan")
+Tenant.accept(broke, candidate(broke), "2-1")
+broke.cash = -100_000_000
+check("bulan 1 belum disita", Economy.close(broke).seized, nil)
+check("bulan 2 belum disita", Economy.close(broke).seized, nil)
+local debt = broke.cash
+local third = Economy.close(broke)
+check("aset termurah disita (angkringan)", third.seized, "Angkringan")
+check("usaha hilang", #broke.businesses, 0)
+check("hutang berkurang senilai aset", broke.cash, debt - third.total + 12_000_000)
+check("hitungan diulang", broke.negativeMonths, 0)
+for _ = 1, 3 do
+	third = Economy.close(broke)
+end
+check("lalu lantai teratas", third.seized, "Lantai 2")
+check("tinggal 1 lantai", broke.buildings[1].floors, 1)
+check("kamar lantai 2 hilang", #broke.buildings[1].rooms, 4)
+check("penghuninya pindah", next(broke.tenants), nil)
+for _ = 1, 3 do
+	third = Economy.close(broke)
+end
+check("lantai 1 tidak pernah hilang", broke.buildings[1].floors, 1)
+check("tidak ada lagi yang disita", third.seized, nil)
 
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

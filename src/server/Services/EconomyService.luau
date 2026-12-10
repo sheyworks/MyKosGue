@@ -10,6 +10,7 @@ local Economy = require(ReplicatedStorage.Shared.Rules.Economy)
 local Loan = require(ReplicatedStorage.Shared.Rules.Loan)
 local DataService = require("./DataService")
 local TenantService = require("./TenantService")
+local EventService = require("./EventService")
 local Session = require("../Session")
 
 local BOX_RANGE = 15
@@ -29,6 +30,7 @@ local function newDay()
 		if data and player:GetAttribute("PlotId") then
 			Economy.tickDay(data, month, rng)
 			TenantService.tick(player, data, nyepi)
+			EventService.tick(player, data, nyepi)
 			local report = if Economy.closeDue(data) then Economy.close(data) else nil
 			Session.push(player, report)
 		end

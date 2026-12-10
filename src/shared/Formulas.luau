@@ -119,6 +119,15 @@ function Formulas.demand(district: string, month: number): number
 	return if quiet then Calendar.cangguOffSeasonOccupancy else 1
 end
 
+-- Modal + semua upgrade satu usaha.
+function Formulas.businessWorth(id: string, level: number): number
+	local value = (Businesses.list :: any)[id].capital
+	for current = 1, level - 1 do
+		value += Formulas.businessUpgradeCost(id, current)
+	end
+	return value
+end
+
 -- Uang yang tertanam di lahan & usaha (untuk total aset).
 function Formulas.businessValue(data: any): number
 	local value = 0
@@ -126,10 +135,7 @@ function Formulas.businessValue(data: any): number
 		value = data.landSlots * Economy.landPerSlot * (Districts :: any)[data.district].land
 	end
 	for _, business in data.businesses do
-		value += (Businesses.list :: any)[business.id].capital
-		for level = 1, business.level - 1 do
-			value += Formulas.businessUpgradeCost(business.id, level)
-		end
+		value += Formulas.businessWorth(business.id, business.level)
 	end
 	return round(value)
 end

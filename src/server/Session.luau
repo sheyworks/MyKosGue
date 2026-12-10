@@ -11,6 +11,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Economy = require(ReplicatedStorage.Shared.Rules.Economy)
 local Loan = require(ReplicatedStorage.Shared.Rules.Loan)
 local Business = require(ReplicatedStorage.Shared.Rules.Business)
+local Event = require(ReplicatedStorage.Shared.Rules.Event)
 local DataService = require("./Services/DataService")
 
 local MAX_PLOT_DISTANCE = 80
@@ -21,9 +22,11 @@ local stateEvent = Net.event("State")
 local Session = {}
 
 Session.candidates = {} :: { [Player]: { any } }
+Session.events = {} :: { [Player]: any } -- kartu yang menunggu jawaban
 
 Players.PlayerRemoving:Connect(function(player)
 	Session.candidates[player] = nil
+	Session.events[player] = nil
 end)
 
 local function nearOwnPlot(player: Player): boolean
@@ -41,6 +44,31 @@ local function nearOwnPlot(player: Player): boolean
 		end
 	end
 	return false
+end
+
+local function card(data: any, pending: any): any?
+	if not pending then
+		return nil
+	end
+	local event = Event.get(pending.id) :: any
+	local job = "penghuni"
+	for _, building in data.buildings do
+		for _, room in building.rooms do
+			if room.id == pending.roomId and room.tenantId then
+				job = data.tenants[room.tenantId].job
+			end
+		end
+	end
+	local choices = {}
+	for _, choice in event.choices do
+		table.insert(choices, { label = choice.label, cash = choice.effects.cash })
+	end
+	return {
+		id = event.id,
+		title = event.title,
+		text = (event.text:gsub("{job}", job)),
+		choices = choices,
+	}
 end
 
 function Session.push(player: Player, report: any?)
@@ -89,6 +117,7 @@ function Session.push(player: Player, report: any?)
 		landPrice = data.district and Business.landPrice(data),
 		businesses = businesses,
 		staff = data.staff,
+		event = card(data, Session.events[player]),
 		adDays = data.adDays,
 		loans = loans,
 		bankLimit = Loan.bankLimit(data),

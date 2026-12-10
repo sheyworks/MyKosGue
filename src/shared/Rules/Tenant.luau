@@ -92,4 +92,20 @@ function Tenant.collectDebt(data: any, roomId: string, method: string, roll: num
 	return "paid"
 end
 
+-- "ok" | "wait" (sudah ngobrol hari ini) | "invalid"
+function Tenant.chat(data: any, roomId: string): string
+	local room = Tenant.findRoom(data, roomId)
+	local tenant = room and room.tenantId and data.tenants[room.tenantId]
+	if not tenant then
+		return "invalid"
+	end
+	if tenant.lastChat == data.daysPlayed then
+		return "wait"
+	end
+	tenant.lastChat = data.daysPlayed
+	tenant.closeness = math.min(tenant.closeness + Tenants.chatCloseness, 100)
+	Level.addXp(data, Levels.xp.chat)
+	return "ok"
+end
+
 return Tenant
