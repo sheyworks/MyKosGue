@@ -1,0 +1,94 @@
+--!strict
+-- Kepemilikan plot per server. Klien membaca atribut Player "District" dan "PlotId".
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Districts = require(ReplicatedStorage.Shared.Config.Districts)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Plots = require(ReplicatedStorage.Shared.Config.Plots)
+local DataService = require("./DataService")
+local PlotAssign = require("../PlotAssign")
+local PlotBuilder = require("../PlotBuilder")
+
+local owners: { [string]: Player } = {}
+local models: { [Player]: Model } = {}
+
+local PlotService = {}
+
+local function moveToPlot(player: Player, character: Model, front: Vector3)
+	-- StreamingEnabled: muat dulu daerah tujuan supaya tidak jatuh
+	pcall(player.RequestStreamAroundAsync, player, front)
+	if character.Parent then
+		character:PivotTo(CFrame.new(front))
+	end
+end
+
+local function claim(player: Player, district: string, allowFallback: boolean): boolean
+	local plotId = PlotAssign.pick(Plots, owners, district, allowFallback)
+	local data = DataService.get(player)
+	if not plotId or not data then
+		return false
+	end
+	owners[plotId] = player
+	player:SetAttribute("PlotId", plotId)
+
+	for _, plot in Plots do
+		if plot.id == plotId then
+			local origin = Vector3.new(plot.x, 0, plot.z)
+			models[player] = PlotBuilder.build(plotId, origin, data.buildings[1].floors)
+
+			local front = origin + Vector3.new(0, 4, 54)
+			player.CharacterAdded:Connect(function(character)
+				task.defer(moveToPlot, player, character, front)
+			end)
+			if player.Character then
+				task.spawn(moveToPlot, player, player.Character, front)
+			end
+		end
+	end
+	return true
+end
+
+local function request(player: Player, district: string, allowFallback: boolean): string
+	local data = DataService.get(player)
+	if not data then
+		return "loading"
+	end
+	-- Kawasan dipilih sekali
+	if not (Districts :: any)[district] or (data.district and data.district ~= district) then
+		return "invalid"
+	end
+	if player:GetAttribute("PlotId") then
+		return "ok"
+	end
+	if not claim(player, district, allowFallback) then
+		return "full"
+	end
+	data.district = district
+	player:SetAttribute("District", district)
+	return "ok"
+end
+
+function PlotService.init()
+	DataService.onLoaded(function(player, data)
+		if data.district then
+			player:SetAttribute("District", data.district)
+			claim(player, data.district, false)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		for plotId, owner in owners do
+			if owner == player then
+				owners[plotId] = nil
+			end
+		end
+		if models[player] then
+			models[player]:Destroy()
+			models[player] = nil
+		end
+	end)
+	Net.handle("RequestPlot", request)
+end
+
+return PlotService

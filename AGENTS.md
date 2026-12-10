@@ -29,7 +29,8 @@ Terinspirasi mekanik Papi Kos Simulator (MAHBAR). Nama, art, dan teks mereka **t
 - Luau `--!strict` di setiap file baru. Rojo untuk sinkronisasi (`default.project.json`), Wally untuk paket.
 - Lint & format sebelum selesai: `stylua src/ && selene src/`
 - Build: `rojo build -o build/test.rbxl`
-- Test: `lune run tests/formulas` (Lune menjalankan Luau di luar Studio).
+- Test: `lune run tests/formulas`, `tests/server`, `tests/layout` (Lune menjalankan Luau di luar Studio).
+- Setelah clone: `rokit install` lalu `wally install` (ProfileStore ada di `ServerPackages/`, tidak di-commit).
 - Jangan menambah dependensi baru tanpa alasan tertulis di commit/PR.
 
 ## Struktur repo (ringkas)

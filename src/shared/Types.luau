@@ -49,9 +49,7 @@ export type PlayerData = {
 	reputation: number,
 	level: number,
 	xp: number,
-	day: number,
-	month: number,
-	season: string,
+	daysSinceClose: number, -- tanggal & musim bersama, lihat TimeService
 	buildings: { Building },
 	tenants: { [string]: Tenant },
 	businesses: { Business },

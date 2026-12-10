@@ -6,6 +6,7 @@ return table.freeze({
 	touristMonths = table.freeze({ [6] = true, [7] = true, [8] = true, [12] = true }),
 	harvestMonths = table.freeze({ [4] = true, [9] = true }),
 	nyepiMonth = 3,
+	nyepiDay = 15, -- tanggalnya tidak disebut di PRD
 	galunganMonth = 7,
 	galunganDays = 10,
 

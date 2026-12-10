@@ -121,4 +121,18 @@ function Formulas.maintenanceCost(
 	return round(base * (Districts :: any)[district].maintenance)
 end
 
+-- `now` = detik Unix. Hari & bulan mulai dari 1.
+function Formulas.gameDate(now: number)
+	local total = math.floor(now / Economy.secondsPerDay)
+	local day = total % Economy.daysPerMonth + 1
+	local month = math.floor(total / Economy.daysPerMonth) % 12 + 1
+	return {
+		day = day,
+		month = month,
+		rainy = (Calendar.rainyMonths :: any)[month] == true,
+		tourist = (Calendar.touristMonths :: any)[month] == true,
+		nyepi = month == Calendar.nyepiMonth and day == Calendar.nyepiDay,
+	}
+end
+
 return table.freeze(Formulas)
