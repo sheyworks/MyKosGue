@@ -1,0 +1,66 @@
+--!strict
+-- Skema profil (docs/GDD-Mekanik.md, "Data, save, anti-cheat"). Ubah skema = naikkan version + migrasi.
+
+export type DistrictId = "denpasar" | "kuta" | "canggu" | "ubud" | "jimbaran"
+
+export type Room = {
+	id: string,
+	facilities: { [string]: number },
+	tenantId: string?,
+}
+
+export type Building = {
+	id: string,
+	type: "kos" | "apartemen",
+	floors: number,
+	rooms: { Room },
+}
+
+export type Tenant = {
+	id: string,
+	job: string,
+	trait: string,
+	budget: number,
+	mood: number,
+	closeness: number,
+	debt: number,
+}
+
+export type Business = {
+	id: string,
+	level: number,
+	readyDay: number,
+}
+
+export type Loan = {
+	kind: "bank" | "pinjol",
+	principal: number,
+	monthsLeft: number,
+}
+
+export type PlayerData = {
+	version: number,
+	title: "Mami" | "Papi",
+	kosName: string,
+	district: DistrictId?,
+	passportStamps: { string },
+	cash: number,
+	gems: number,
+	reputation: number,
+	level: number,
+	xp: number,
+	day: number,
+	month: number,
+	season: string,
+	buildings: { Building },
+	tenants: { [string]: Tenant },
+	businesses: { Business },
+	loans: { Loan },
+	staff: { [string]: boolean },
+	negativeMonths: number,
+	rebirths: number,
+	lastOnline: number,
+	stats: { totalEarned: number },
+}
+
+return nil
