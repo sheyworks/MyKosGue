@@ -22,6 +22,7 @@ Net.Remotes = table.freeze({
 	TravelStop = table.freeze({ "string" }), -- id halte
 	VisitPlot = table.freeze({ "string" }), -- plotId
 	ChatTenant = table.freeze({ "string" }), -- roomId
+	EvictTenant = table.freeze({ "string" }), -- roomId
 	ChooseEvent = table.freeze({ "string", "number" }), -- eventId, nomor pilihan
 	BuyLand = table.freeze({}),
 	BuildBusiness = table.freeze({ "string" }),

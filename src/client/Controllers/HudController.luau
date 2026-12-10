@@ -10,6 +10,7 @@ local Districts = require(Shared.Config.Districts) :: any
 local Economy = require(Shared.Config.Economy) :: any
 local Facilities = require(Shared.Config.Facilities) :: any
 local Formulas = require(Shared.Formulas) :: any
+local Tenants = require(Shared.Config.Tenants) :: any
 local Palette = require(Shared.Palette) :: any
 
 local Sections = require(script.Parent.Parent.UI.Sections) :: any
@@ -33,6 +34,7 @@ local MESSAGES: { [string]: string } = {
 	nyepi = "Nyepi: skuter istirahat dulu",
 	sacred = "Area pura: jalan kaki ya",
 	stop = "Dekati halte dulu",
+	locked = "Bisa diusir kalau sudah lebih dari 2 kali nunggak",
 	owned = "Sudah aktif",
 	active = "Pinjaman itu masih berjalan",
 	land = "Beli lahan dulu",
@@ -264,6 +266,24 @@ function draw(state: any) -- dideklarasikan di atas
 			button(actions, `Ngobrol (akrab {tenant.closeness})`, 150, function()
 				invoke("ChatTenant", room.id)
 			end)
+		end
+		if tenant then
+			local missed = tenant.missed or 0
+			local unlocked = missed >= Tenants.evictAfterMissed
+			local evict: TextButton
+			evict = button(
+				actions,
+				if unlocked then "Usir" else `🔒 Usir ({missed}/{Tenants.evictAfterMissed})`,
+				130,
+				function()
+					-- Tekan dua kali supaya tidak kepencet
+					if unlocked and evict.Text == "Usir" then
+						evict.Text = `Yakin? Reputasi {Tenants.evictReputation}`
+						return
+					end
+					invoke("EvictTenant", room.id)
+				end
+			)
 		end
 		if tenant and tenant.debt > 0 then
 			for _, method in { "halus", "tegas", "keras" } do

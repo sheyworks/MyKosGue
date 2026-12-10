@@ -159,7 +159,7 @@ Calon muncul di papan bale banjar setiap 1–3 hari in-game, lebih sering kalau 
 | Tegas | 65% | −10 |
 | Keras | 85% | −25, reputasi −1 |
 
-Penghuni pindah kalau mood < 10 atau budget tidak cukup. Usir manual = reputasi −5.
+Penghuni pindah kalau mood < 10 atau budget tidak cukup. Usir manual = reputasi −5, baru terbuka setelah penghuni lebih dari 2 kali nunggak (sewa harian tidak dibayar); hutangnya hangus.
 
 ## Kamar, fasilitas, lantai, gedung
 

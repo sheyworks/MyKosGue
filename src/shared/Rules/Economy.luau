@@ -52,6 +52,7 @@ function Economy.tickDay(data: any, month: number, rng: () -> number)
 			or (tenant.trait == "Pelupa" and rng() < Tenants.forgetfulLateChance)
 		if late then
 			tenant.debt += rent
+			tenant.missed = (tenant.missed or 0) + 1
 		else
 			paid += rent
 		end

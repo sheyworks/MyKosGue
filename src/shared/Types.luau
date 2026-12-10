@@ -27,6 +27,7 @@ export type Tenant = {
 	lateDays: number,
 	lastCollect: number,
 	lastChat: number?,
+	missed: number?, -- berapa kali sewa harian tidak dibayar
 }
 
 export type Business = {

@@ -506,5 +506,27 @@ check("brosur 2x lebih cepat", (Tenant.arrive(door, 3, 0, 5, always(0))), 1)
 door.adDays, door.district = 0, "canggu"
 check("canggu sepi 0,7x", math.abs(Tenant.arrive(door, 3, 0, 2, always(0)) - 2.3) < 0.001, true)
 
+-- Usir: terbuka setelah lebih dari 2 kali nunggak
+local rude = fresh()
+local slacker = candidate(rude, nil, "Pelupa")
+Tenant.accept(rude, slacker, "1-1")
+check("belum pernah nunggak", Tenant.evict(rude, "1-1"), "locked")
+for day = 1, 2 do
+	Economy.tickDay(rude, 5, always(0))
+	Tenant.collectDebt(rude, "1-1", "halus", 0)
+	check(`nunggak {day} kali tercatat`, rude.tenants[slacker.id].missed, day)
+end
+check("2 kali masih terkunci", Tenant.evict(rude, "1-1"), "locked")
+Economy.tickDay(rude, 5, always(0))
+check("hitungan tidak hilang setelah ditagih", rude.tenants[slacker.id].missed, 3)
+local reputation, cash = rude.reputation, rude.cash
+check("3 kali boleh diusir", Tenant.evict(rude, "1-1"), "ok")
+check("kamar kosong", rude.buildings[1].rooms[1].tenantId, nil)
+check("data penghuni hilang", next(rude.tenants), nil)
+check("reputasi -5", rude.reputation, reputation - 5)
+check("hutang hangus", rude.cash, cash)
+check("kamar kosong tidak bisa diusir", Tenant.evict(rude, "1-1"), "invalid")
+check("kamar palsu", Tenant.evict(rude, "9-9"), "invalid")
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")

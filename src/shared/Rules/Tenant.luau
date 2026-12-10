@@ -111,6 +111,22 @@ function Tenant.collectDebt(data: any, roomId: string, method: string, roll: num
 	return "paid"
 end
 
+-- "ok" | "locked" (belum cukup sering nunggak) | "invalid". Hutangnya hangus.
+function Tenant.evict(data: any, roomId: string): string
+	local room = Tenant.findRoom(data, roomId)
+	local tenant = room and room.tenantId and data.tenants[room.tenantId]
+	if not room or not tenant then
+		return "invalid"
+	end
+	if (tenant.missed or 0) < Tenants.evictAfterMissed then
+		return "locked"
+	end
+	data.tenants[room.tenantId] = nil
+	room.tenantId = nil
+	data.reputation = math.clamp(data.reputation + Tenants.evictReputation, 0, 100)
+	return "ok"
+end
+
 -- "ok" | "wait" (sudah ngobrol hari ini) | "invalid"
 function Tenant.chat(data: any, roomId: string): string
 	local room = Tenant.findRoom(data, roomId)

@@ -49,4 +49,5 @@ return table.freeze({
 	chatCloseness = 5,
 	swapReputation = -2,
 	evictReputation = -5,
+	evictAfterMissed = 3, -- usir terbuka setelah lebih dari 2 kali nunggak (diminta 2026-12-10)
 })
