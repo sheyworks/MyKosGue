@@ -12,7 +12,8 @@ export type Part = {
 	tags: { string },
 	roomId: string?,
 	invisible: boolean?,
-	shape: string?, -- "Cylinder" | "Ball"
+	shape: string?, -- "Cylinder" | "Ball" | "Oval"
+	rot: { number }?, -- derajat, diputar di tempat; hanya untuk hiasan tanpa tabrakan
 	alpha: number?, -- transparansi (kaca)
 	mesh: string?, -- ID aset MeshPart (Config/Meshes)
 }
@@ -68,6 +69,25 @@ function Shapes.ball(
 ): Part
 	local piece = Shapes.block(name, x, y, z, width, width, width, color, material)
 	piece.shape = "Ball"
+	return piece
+end
+
+-- Lonjong (daun, kelopak), berpusat di (x, y, z)
+function Shapes.oval(
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	sx: number,
+	sy: number,
+	sz: number,
+	color: string,
+	rot: { number }?
+): Part
+	local piece = Shapes.block(name, x, y - sy / 2, z, sx, sy, sz, color)
+	piece.shape = "Oval"
+	piece.rot = rot
+	piece.collide = false
 	return piece
 end
 

@@ -10,6 +10,7 @@ return table.freeze({
 	KayuJati = hex("#8A5A3B"),
 	AlangAlang = hex("#C9A86A"),
 	HijauSawah = hex("#6BA84F"),
+	HijauDaun = hex("#3F7A3A"), -- daun tanaman hias, pembeda dari rumput
 	BiruLaut = hex("#2E8BC0"),
 	Pasir = hex("#E6D3A3"),
 	Aspal = hex("#4A4A4F"),

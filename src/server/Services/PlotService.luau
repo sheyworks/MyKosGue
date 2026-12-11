@@ -10,6 +10,7 @@ local Plots = require(ReplicatedStorage.Shared.Config.Plots)
 local DataService = require("./DataService")
 local PlotAssign = require("../PlotAssign")
 local PlotBuilder = require("../PlotBuilder")
+local KosLayout = require("../KosLayout")
 
 -- Di jalan depan Bandara Dewata, jadi skuter bisa langsung dipanggil
 local ARRIVAL = Vector3.new(6, 4, 400)
@@ -19,11 +20,11 @@ local models: { [Player]: Model } = {}
 
 local PlotService = {}
 
-local function moveToPlot(player: Player, character: Model, front: Vector3)
+local function moveToPlot(player: Player, character: Model, target: CFrame)
 	-- StreamingEnabled: muat dulu daerah tujuan supaya tidak jatuh
-	pcall(player.RequestStreamAroundAsync, player, front)
+	pcall(player.RequestStreamAroundAsync, player, target.Position)
 	if character.Parent then
-		character:PivotTo(CFrame.new(front))
+		character:PivotTo(target)
 	end
 end
 
@@ -47,7 +48,9 @@ local function claim(
 			models[player] =
 				PlotBuilder.build(plotId, plot.district, origin, data.buildings[1].floors)
 
-			local front = origin + Vector3.new(0, 4, 54)
+			local spawn = KosLayout.spawn
+			local at = origin + Vector3.new(spawn[1], spawn[2], spawn[3])
+			local front = CFrame.lookAt(at, at + Vector3.zAxis)
 			player.CharacterAdded:Connect(function(character)
 				task.defer(moveToPlot, player, character, front)
 			end)
@@ -88,7 +91,7 @@ function PlotService.init()
 		else
 			local function land(character: Model)
 				if not data.district then
-					task.defer(moveToPlot, player, character, ARRIVAL)
+					task.defer(moveToPlot, player, character, CFrame.new(ARRIVAL))
 				end
 			end
 			player.CharacterAdded:Connect(land)

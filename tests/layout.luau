@@ -458,6 +458,69 @@ local missing = KosMesh(
 )
 check("mesh belum dimuat: tetap pakai part", missing[1].mesh, nil)
 
+-- Loket di depan kos: spawn, ambil sewa, ganti nama
+local lot = KosLayout.build(1)
+local count = names(lot)
+check("satu kotak sewa", count.KotakSewa, 1)
+check("satu buku ganti nama", count.BukuNama, 1)
+check("satu papan nama loket", count.PapanLoket, 1)
+local spawnAt = KosLayout.spawn
+local floorPos
+for _, part in lot do
+	if part.name == "LantaiPos" then
+		floorPos = part
+	end
+	if part.name == "PapanLoket" then
+		check("papan nama di atas jendela", part.pos[2] - part.size[2] / 2 >= 7, true)
+	end
+end
+check(
+	"spawn di dalam loket",
+	math.abs(spawnAt[1] - floorPos.pos[1]) < floorPos.size[1] / 2
+		and math.abs(spawnAt[3] - floorPos.pos[3]) < floorPos.size[3] / 2,
+	true
+)
+local function standing(x: number, z: number): string?
+	for _, part in lot do
+		if part.collide and overlaps(part, { 2, 5, 2 }, { x, 3.35, z }) then
+			return part.name
+		end
+	end
+	return nil
+end
+check("spawn tidak di dalam benda", standing(spawnAt[1], spawnAt[3]), nil)
+for z = spawnAt[3], 40, -1 do
+	check(`keluar loket lewat belakang z={z}`, standing(spawnAt[1], z), nil)
+end
+for _, part in lot do
+	local inside = math.abs(part.pos[1] - floorPos.pos[1]) < 7
+		and math.abs(part.pos[3] - floorPos.pos[3]) < 6
+	if inside and part.pos[2] + part.size[2] / 2 > 4.5 then
+		check(`{part.name} loket tidak menjepit kamera`, part.collide, false)
+	end
+end
+
+-- Pintu kamar bisa ditutup: daun tertutup disiapkan tak terlihat di ambang
+for floors = 1, 4 do
+	local built = KosLayout.build(floors)
+	check(`{floors} lantai: daun tertutup`, names(built).PintuTertutup, 4 * floors)
+	for _, part in built do
+		if part.name == "PintuTertutup" then
+			check("daun tertutup awalnya tak terlihat", part.invisible, true)
+			check("daun tertutup awalnya tidak menghalangi", part.collide, false)
+			check("daun tertutup di ambang", math.abs(math.abs(part.pos[1]) - 6.25) < 0.01, true)
+			check("daun tertutup selebar ambang", part.size[3] >= 4.8, true)
+			check("daun tertutup ikut Denah", hasTag(part, "CutawayWall"), true)
+		end
+	end
+end
+
+-- Aset diperhalus
+local fine = names(KosLayout.build(1))
+check("lentera taman berkaca", (fine.KacaLampu or 0) >= 4, true)
+check("kamboja berkelopak", (fine.Kamboja or 0) >= 16, true)
+check("tanaman berdaun", (fine.Daun or 0) >= 30, true)
+
 -- Plot: di dalam peta dan berjarak ≥ 40 stud (PRD)
 for _, a in Plots do
 	check(`{a.id} dalam peta`, math.abs(a.x) + 64 <= 1024 and math.abs(a.z) + 64 <= 1024, true)

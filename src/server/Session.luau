@@ -145,6 +145,7 @@ function Session.push(player: Player, report: any?, stamps: { string }?)
 		passport = data.passportStamps,
 		stamps = stamps,
 		kosName = data.kosName,
+		title = data.title,
 		closes = data.closes,
 		assets = Level.assets(data),
 		totalEarned = data.stats.totalEarned,

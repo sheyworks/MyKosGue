@@ -21,6 +21,8 @@ local STAIR_END = STAIR_X + STEPS * STEP_RUN
 local KosLayout = {}
 
 KosLayout.furnish = KosFurniture
+-- Titik muncul pemain di dalam loket (relatif ke pusat plot), menghadap +Z
+KosLayout.spawn = table.freeze({ 13, 4, 49 })
 
 local function roof(parts: { Part }, top: number, flat: boolean)
 	local function add(piece: Part)
@@ -280,6 +282,50 @@ function KosLayout.build(floors: number, flatRoof: boolean?): { Part }
 				local knob =
 					Shapes.ball("Gagang", side * 10.4, surface + 3.8, z + 2.05, 0.35, "EmasPrada")
 				deco(knob, "CutawayDetail")
+				-- Daun & gagang posisi tertutup: disiapkan tak terlihat, server yang menukar
+				local closed = deco(
+					box(
+						"PintuTertutup",
+						side * 6.25,
+						surface,
+						z,
+						0.3,
+						DOOR_HEIGHT - 0.2,
+						4.9,
+						"KayuJati",
+						"Wood"
+					),
+					"CutawayWall"
+				)
+				closed.invisible = true
+				closed.roomId = roomId
+				local handle = Shapes.ball(
+					"GagangTertutup",
+					side * 5.95,
+					surface + 3.8,
+					z - 1.7,
+					0.35,
+					"EmasPrada"
+				)
+				handle.invisible = true
+				handle.roomId = roomId
+				deco(handle, "CutawayDetail")
+				for _, dz in { -2.45, 2.45 } do
+					deco(
+						box(
+							"Kusen",
+							side * 6.25,
+							surface,
+							z + dz,
+							0.7,
+							DOOR_HEIGHT,
+							0.18,
+							"KayuJati",
+							"Wood"
+						),
+						"CutawayDetail"
+					)
+				end
 				deco(
 					box("LampuPlafon", side * 15, surface + 12.6, z, 3, 0.4, 3, "PanelKrem"),
 					"CutawayDetail"
@@ -345,6 +391,20 @@ function KosLayout.build(floors: number, flatRoof: boolean?): { Part }
 				"CutawayDetail"
 			)
 
+			for _, x in { -7.4, 7.4 } do
+				deco(
+					box("LampuDinding", x, surface + 5.6, 20.15, 0.5, 0.18, 0.3, "Aspal"),
+					"CutawayDetail"
+				)
+				local glass = box("KacaLampu", x, surface + 5.78, 20.35, 0.6, 0.8, 0.6, "PanelKrem")
+				glass.alpha = 0.15
+				deco(glass, "CutawayDetail")
+				deco(
+					box("LampuDinding", x, surface + 6.58, 20.35, 0.9, 0.18, 0.9, "Aspal"),
+					"CutawayDetail"
+				)
+			end
+
 			-- Teras dengan kursi, meja, dan pot
 			add(box("Teras", 0, GROUND, 21.75, 48, 0.5, 3.5, "BatuParas", "Slate"))
 			local porch = GROUND + 0.5
@@ -372,8 +432,26 @@ function KosLayout.build(floors: number, flatRoof: boolean?): { Part }
 			deco(Shapes.tube("MejaTeras", -14, porch, 22, 0.4, 1.5, "KayuJati", "Wood"))
 			deco(Shapes.tube("MejaTeras", -14, porch + 1.5, 22, 2.4, 0.25, "KayuJati", "Wood"))
 			for _, x in { 9, 20 } do
-				deco(Shapes.tube("Pot", x, porch, 21.8, 1.8, 1.4, "BataMerah", "Brick"))
-				deco(Shapes.ball("Tanaman", x, porch + 1.1, 21.8, 2.2, "HijauSawah", "Grass"))
+				deco(Shapes.tube("Pot", x, porch, 21.8, 1.5, 1.2, "BataMerah", "Brick"))
+				deco(Shapes.tube("Pot", x, porch + 1.2, 21.8, 1.8, 0.3, "BataMerah", "Brick"))
+				deco(Shapes.tube("Pot", x, porch + 1.5, 21.8, 1.4, 0.08, "Aspal"))
+				for leaf = 0, 6 do
+					local angle = math.rad(leaf * 360 / 7)
+					local lean = if leaf % 2 == 0 then 24 else 12
+					deco(
+						Shapes.oval(
+							"Daun",
+							x + math.cos(angle) * 0.45,
+							porch + 2.6,
+							21.8 - math.sin(angle) * 0.45,
+							0.18,
+							2.4,
+							0.55,
+							if leaf % 2 == 0 then "HijauDaun" else "HijauSawah",
+							{ 0, math.deg(angle), -lean }
+						)
+					)
+				end
 			end
 			-- Kanopi teras (lantai 2 ke atas memakai balkon sebagai atapnya)
 			if floors == 1 then

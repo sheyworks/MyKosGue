@@ -89,6 +89,16 @@ local function makePart(spec: KosLayout.Part, origin: Vector3): Part
 		part.CFrame = CFrame.new(part.Position) * CFrame.Angles(0, 0, math.rad(90))
 	elseif spec.shape == "Ball" then
 		part.Shape = Enum.PartType.Ball
+	elseif spec.shape == "Oval" then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = part
+	end
+	if spec.rot then
+		local rot = spec.rot
+		part.CFrame = CFrame.new(part.Position)
+			* CFrame.fromOrientation(math.rad(rot[1]), math.rad(rot[2]), math.rad(rot[3]))
+			* part.CFrame.Rotation
 	end
 	finish(part, spec)
 	return part
@@ -166,38 +176,37 @@ local function sign(part: Part, text: string)
 	gui.Parent = part
 end
 
--- Papan nama di depan plot. `bali` = edisi Bali (hadiah Paspor Dewata lengkap).
+-- Nama kos di atas jendela loket. `bali` = edisi Bali (hadiah Paspor Dewata lengkap).
 function PlotBuilder.nameboard(model: Model, name: string, bali: boolean)
-	local key = `{name}|{bali}`
-	local old = model:FindFirstChild("PapanNama")
-	if old and old:GetAttribute("Isi") == key then
+	local board = model:FindFirstChild("PapanLoket")
+	if not board or not board:IsA("BasePart") then
 		return
 	end
+	local key = `{name}|{bali}`
+	if board:GetAttribute("Isi") == key then
+		return
+	end
+	board:SetAttribute("Isi", key)
+	board.Color = if bali then (Palette :: any).EmasPrada else (Palette :: any).KayuJati
+
+	local old = board:FindFirstChildOfClass("SurfaceGui")
 	if old then
 		old:Destroy()
 	end
-	if name == "" and not bali then
-		return
-	end
-	local board = Instance.new("Part")
-	board.Name = "PapanNama"
-	board.Anchored = true
-	board.Size = Vector3.new(8, 3, 0.6)
-	board.Position = (model:GetAttribute("Origin") :: Vector3) + Vector3.new(20, 4, 50)
-	board.Color = if bali then (Palette :: any).EmasPrada else (Palette :: any).KayuJati
-	board.Material = Enum.Material.Wood
-	board:SetAttribute("Isi", key)
-	for _, x in { -3, 3 } do
-		local leg = Instance.new("Part")
-		leg.Anchored = true
-		leg.Size = Vector3.new(0.5, 2.2, 0.5)
-		leg.Position = board.Position + Vector3.new(x, -2.5, 0)
-		leg.Color = (Palette :: any).KayuJati
-		leg.Material = Enum.Material.Wood
-		leg.Parent = board
-	end
-	sign(board, if name == "" then "Kos Dewata" else name)
-	board.Parent = model
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back -- sisi +Z, menghadap gerbang
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(0.94, 0.9)
+	label.Position = UDim2.fromScale(0.03, 0.05)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = if bali then (Palette :: any).Aspal else (Palette :: any).PanelKrem
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Text = if name == "" then "Kos Dewata" else name
+	label.Parent = gui
+	gui.Parent = board
 end
 
 -- Petak lahan & usaha; bangun ulang hanya kalau berubah.
@@ -236,6 +245,65 @@ function PlotBuilder.lands(model: Model, slots: number, businesses: { any }, day
 	folder.Parent = model
 end
 
+local function addPrompt(
+	part: BasePart,
+	name: string,
+	action: string,
+	object: string,
+	distance: number
+): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = name
+	prompt.ActionText = action
+	prompt.ObjectText = object
+	prompt.MaxActivationDistance = distance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = part
+	return prompt
+end
+
+-- Pintu kamar: siapa saja boleh buka-tutup, supaya tidak ada yang terkunci di dalam.
+-- shortcut: langsung berganti posisi tanpa ayunan; keadaan pintu tidak disimpan.
+local function addDoor(model: Model, roomId: string, closed: BasePart)
+	local leaves: { [string]: { BasePart } } = { open = {}, closed = { closed } }
+	for _, part in model:GetChildren() do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		-- Pasangan daun terbuka dikenali dari sisi lorong dan jaraknya ke ambang
+		local near = math.abs(part.Position.Y - closed.Position.Y) < 2
+			and math.abs(part.Position.Z - closed.Position.Z) < 3
+			and math.sign(part.Position.X - model:GetAttribute("Origin").X)
+				== math.sign(closed.Position.X - model:GetAttribute("Origin").X)
+		if near and (part.Name == "PintuKamar" or part.Name == "Gagang") then
+			table.insert(leaves.open, part)
+		elseif near and part.Name == "GagangTertutup" then
+			table.insert(leaves.closed, part)
+		end
+	end
+	for _, part in leaves.closed do
+		CollectionService:AddTag(part, "PintuTertutup")
+	end
+
+	local prompt = addPrompt(closed, "Pintu", "Tutup Pintu", `Kamar {roomId}`, 6) -- jarak pendek: pintu seberang tidak ikut ditawarkan
+	prompt.Triggered:Connect(function(player)
+		local character = player.Character
+		if not character or (character:GetPivot().Position - closed.Position).Magnitude > 12 then
+			return
+		end
+		local shut = closed:GetAttribute("Tertutup") ~= true
+		closed:SetAttribute("Tertutup", shut)
+		prompt.ActionText = if shut then "Buka Pintu" else "Tutup Pintu"
+		for _, part in leaves.open do
+			part.Transparency = if shut then 1 else 0
+		end
+		for _, part in leaves.closed do
+			part.Transparency = if shut then 0 else 1
+		end
+		closed.CanCollide = shut
+	end)
+end
+
 -- Bangun (ulang) isi plot kalau jumlah lantai berubah.
 function PlotBuilder.setFloors(model: Model, floors: number)
 	if model:GetAttribute("Floors") == floors then
@@ -252,6 +320,7 @@ function PlotBuilder.setFloors(model: Model, floors: number)
 	CollectionService:AddTag(roof, "Roof")
 
 	local style = (Styles :: any)[model:GetAttribute("District") or ""]
+	local doors: { [string]: BasePart } = {}
 	for _, spec in KosLayout.build(floors, style and style.flatRoof) do
 		local part = makePart(spec, origin)
 		local skin = style and style[spec.name]
@@ -277,15 +346,26 @@ function PlotBuilder.setFloors(model: Model, floors: number)
 			light.Parent = part
 		end
 		if spec.name == "KotakSewa" then
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "AmbilSewa"
-			prompt.ActionText = "Ambil Sewa"
-			prompt.ObjectText = "Kotak Sewa"
-			prompt.MaxActivationDistance = 10
-			prompt.RequiresLineOfSight = false
-			prompt.Parent = part
+			addPrompt(part, "AmbilSewa", "Ambil Sewa", "Kotak Sewa", 8)
+		elseif spec.name == "BukuNama" then
+			-- Tombol berbeda supaya tidak berebut dengan "Ambil Sewa" di sebelahnya
+			local prompt = addPrompt(part, "GantiNama", "Ganti Nama", "Buku Kos", 8)
+			prompt.KeyboardKeyCode = Enum.KeyCode.R
+			prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+		elseif spec.name == "KacaLampu" then
+			local light = Instance.new("PointLight")
+			light.Range = 12
+			light.Brightness = 0.6
+			light.Shadows = false
+			light.Parent = part
+		end
+		if spec.name == "PintuTertutup" then
+			doors[spec.roomId :: string] = part
 		end
 		part.Parent = if table.find(spec.tags, "Roof") then roof else model
+	end
+	for roomId, closed in doors do
+		addDoor(model, roomId, closed)
 	end
 end
 

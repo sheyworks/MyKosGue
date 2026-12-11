@@ -2,6 +2,7 @@
 -- Pemandu pemain baru: garis penunjuk bandara -> landmark -> kos, nama kos, dan petunjuk.
 
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -96,7 +97,8 @@ local function guide(hint: TextLabel)
 	end)
 end
 
-local function profileForm(gui: Instance): Frame
+-- Mengembalikan form dan fungsi pembuka yang mengisi nama & panggilan saat ini
+local function profileForm(gui: Instance): (Frame, (string?, string?) -> ())
 	local form = make("Frame", gui, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -153,7 +155,13 @@ local function profileForm(gui: Instance): Frame
 	later.Activated:Connect(function()
 		form.Visible = false
 	end)
-	return form
+	local function open(current: string?, currentTitle: string?)
+		title = currentTitle or title
+		input.Text = current or ""
+		mark()
+		form.Visible = true
+	end
+	return form, open
 end
 
 function OnboardingController.start()
@@ -166,8 +174,17 @@ function OnboardingController.start()
 		Visible = false,
 	})
 	hint:AddTag("Panel")
-	local form = profileForm(gui)
+	local form, openForm = profileForm(gui)
 	local asked = false
+	local kosName, kosTitle = "", "Papi"
+	-- Buku di loket: hanya pemilik kos yang bisa mengganti nama
+	ProximityPromptService.PromptTriggered:Connect(function(prompt)
+		local plots = workspace:FindFirstChild("Plots")
+		local own = plots and plots:FindFirstChild(player:GetAttribute("PlotId") or "")
+		if prompt.Name == "GantiNama" and own and prompt:IsDescendantOf(own) then
+			openForm(kosName, kosTitle)
+		end
+	end)
 
 	player:GetAttributeChangedSignal("Arrival"):Connect(function()
 		if player:GetAttribute("Arrival") then
@@ -181,6 +198,7 @@ function OnboardingController.start()
 		if not data.district then
 			return
 		end
+		kosName, kosTitle = data.kosName, data.title
 		if data.kosName == "" and not asked then
 			asked = true
 			form.Visible = true

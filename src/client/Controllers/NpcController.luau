@@ -2,6 +2,7 @@
 -- NPC di sekitar pemain: penghuni kos (data dari atribut plot) dan warga kota.
 -- Hanya hiasan lokal; jadwalnya dihitung dari jam server (Rules/Npc) sehingga sama di semua klien.
 
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -183,6 +184,28 @@ local function refresh(folder: Folder, templates: Instance, people: { any })
 	end
 end
 
+local faded: { [BasePart]: number } = {} -- nilai sebelum disembunyikan (Mode Denah)
+
+local function passDoors()
+	for _, door in CollectionService:GetTagged("PintuTertutup") do
+		if not door:IsA("BasePart") then
+			continue
+		end
+		local near = false
+		for _, entry in active do
+			if (entry.rig.model:GetPivot().Position - door.Position).Magnitude < 4.5 then
+				near = true
+				break
+			end
+		end
+		if near ~= (faded[door] ~= nil) then
+			local before = faded[door]
+			faded[door] = if near then door.LocalTransparencyModifier else nil
+			door.LocalTransparencyModifier = if near then 1 else before
+		end
+	end
+end
+
 local function animate()
 	local now = workspace:GetServerTimeNow()
 	for _, entry in active do
@@ -223,6 +246,7 @@ function NpcController.start()
 	RunService.PreSimulation:Connect(animate)
 	while true do
 		refresh(folder, templates, people)
+		passDoors()
 		task.wait(REFRESH)
 	end
 end
