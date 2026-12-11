@@ -44,7 +44,7 @@ local function claim(
 
 	for _, plot in Plots do
 		if plot.id == plotId then
-			local origin = Vector3.new(plot.x, 0, plot.z)
+			local origin = Vector3.new(plot.x, 0, plot.z - KosLayout.shiftZ)
 			models[player] =
 				PlotBuilder.build(plotId, plot.district, origin, data.buildings[1].floors)
 

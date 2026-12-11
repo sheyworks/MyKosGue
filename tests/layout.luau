@@ -152,7 +152,12 @@ for slot = 1, 6 do
 	local pad
 	for _, part in KosLayout.land(slot, "angkringan", 1, true) do
 		check(`petak {slot} di dalam plot`, math.abs(part.pos[1]) + part.size[1] / 2 <= 64, true)
-		check(`petak {slot} di dalam plot z`, math.abs(part.pos[3]) + part.size[3] / 2 <= 64, true)
+		check(
+			`petak {slot} di dalam plot z`,
+			part.pos[3] - part.size[3] / 2 >= -64 + KosLayout.shiftZ
+				and part.pos[3] + part.size[3] / 2 <= 64 + KosLayout.shiftZ,
+			true
+		)
 		if part.name == "Petak" then
 			pad = part
 		end
@@ -349,7 +354,8 @@ for _, plot in Plots do
 		check(
 			`{plot.id} {part.name} di dalam plot`,
 			math.abs(part.pos[1]) + part.size[1] / 2 <= 64
-				and math.abs(part.pos[3]) + part.size[3] / 2 <= 64,
+				and part.pos[3] - part.size[3] / 2 >= -64 + KosLayout.shiftZ
+				and part.pos[3] + part.size[3] / 2 <= 64 + KosLayout.shiftZ,
 			true
 		)
 		check(`{plot.id} {part.name} di luar pagar`, insideFence(part), false)
@@ -376,7 +382,8 @@ for _, part in ground do
 		table.insert(lanes, part)
 	end
 end
-check("gang kiri, kanan, belakang", #lanes, 3)
+check("gang masuk dan dua gang samping", #lanes, 3)
+check("kos mundur 26 stud", KosLayout.shiftZ, 26)
 local function onLane(x: number, z: number): boolean
 	for _, lane in lanes do
 		if
@@ -388,10 +395,12 @@ local function onLane(x: number, z: number): boolean
 	end
 	return false
 end
-check("gang nyambung ke jalan raya kiri", onLane(-32.5, 63.5), true)
-check("gang nyambung ke jalan raya kanan", onLane(32.5, 63.5), true)
-check("gang kiri-belakang nyambung", onLane(-32.5, -38.3) and onLane(0, -38.3), true)
-check("gang kanan-belakang nyambung", onLane(32.5, -38.3) and onLane(32.5, 0), true)
+-- Jalan raya mulai 4 stud di luar tepi plot: z = 64 + SHIFT + 4 = 94 di kerangka kos
+check("gang masuk menyentuh jalan raya", onLane(0, 94.2), true)
+check("gang masuk sampai depan gerbang", onLane(0, 64.5), true)
+check("gang kiri menyentuh jalan raya", onLane(-32.5, 94.2), true)
+check("gang kanan menyentuh jalan raya", onLane(32.5, 94.2), true)
+check("gang sisi memanjang di sepanjang pagar", onLane(32.5, 63) and onLane(32.5, -30), true)
 for _, plot in Plots do
 	local seed = KosLayout.seed(plot.id)
 	local houses = KosLayout.houses(seed)

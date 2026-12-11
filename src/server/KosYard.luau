@@ -5,6 +5,8 @@
 local Shapes = require("./Shapes")
 
 local GROUND = 0.4
+-- Pusat plot ada di z = SHIFT_Z pada kerangka kos (kos mundur, lihat KosLayout.shiftZ)
+local SHIFT_Z = 26
 -- Pagar hanya mengelilingi kos; di luarnya (plot 128 x 128) pemukiman
 local SIDE, BACK, FRONT = 30, -36, 63
 local GATE = 12 -- setengah lebar bukaan (sampai tepi luar pilar gerbang)
@@ -104,7 +106,7 @@ return function(parts: { Shapes.Part })
 		oval(name, x, y + size * 0.14, z, size * 0.3, size * 0.2, size * 0.3, "EmasPrada")
 	end
 
-	add(Shapes.block("Tanah", 0, 0, 0, 128, GROUND, 128, "HijauSawah", "Grass"))
+	add(Shapes.block("Tanah", 0, 0, SHIFT_Z, 128, GROUND, 128, "HijauSawah", "Grass"))
 
 	-- Pagar keliling: tembok rendah + lis atas + tiang berpuncak tiap ±12,6 stud
 	local function wall(x: number, z: number, sx: number, sz: number)
@@ -139,16 +141,16 @@ return function(parts: { Shapes.Part })
 	post(-SIDE, FRONT)
 	post(SIDE, FRONT)
 
-	-- Gang beraspal mengelilingi pagar, nyambung ke jalan raya di depan
+	-- Gang masuk lurus dari jalan raya (z = 94) ke gerbang, plus gang samping pagar
+	deco(box("Gang", 0, 0, 79, 6, 0.1, 31, "Aspal"))
+	for z = 66, 92, 6 do
+		deco(box("GarisGang", 0, 0.1, z, 0.15, 0.02, 3, "PutihKapur"))
+	end
 	for _, x in { -32.5, 32.5 } do
-		deco(box("Gang", x, 0, 11.5, 3, 0.1, 105, "Aspal"))
-		for z = -36, 60, 6 do
+		deco(box("Gang", x, 0, 32.25, 3, 0.1, 124.5, "Aspal"))
+		for z = -28, 92, 6 do
 			deco(box("GarisGang", x, 0.1, z, 0.15, 0.02, 3, "PutihKapur"))
 		end
-	end
-	deco(box("Gang", 0, 0, -38.3, 68, 0.1, 3.4, "Aspal"))
-	for x = -30, 30, 6 do
-		deco(box("GarisGang", x, 0.1, -38.3, 3, 0.02, 0.15, "PutihKapur"))
 	end
 
 	-- Gerbang angkul-angkul

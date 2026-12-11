@@ -23,6 +23,9 @@ local KosLayout = {}
 KosLayout.furnish = KosFurniture
 -- Titik muncul pemain di dalam loket (relatif ke pusat plot), menghadap +Z
 KosLayout.spawn = table.freeze({ 13, 4, 49 })
+-- Kos mundur ke belakang supaya ada lahan untuk gang masuk dari jalan raya: pusat plot
+-- ada di z = shiftZ pada kerangka kos (Origin kos = pusat plot - shiftZ).
+KosLayout.shiftZ = 26 -- harus sama dengan SHIFT_Z di KosYard
 
 local function roof(parts: { Part }, top: number, flat: boolean)
 	local function add(piece: Part)
@@ -474,19 +477,19 @@ function KosLayout.build(floors: number, flatRoof: boolean?): { Part }
 	return parts
 end
 
--- Kavling di luar pagar: kiri, kanan, dan belakang. Tiap kos mengacak mana yang
+-- Kavling di luar pagar: kiri, kanan, dan dua di sisi gang masuk. Tiap kos mengacak mana yang
 -- dijual (6 pertama) dan mana yang sudah jadi rumah tetangga (sisanya).
 local CELLS = {
+	{ -46, 66 },
+	{ 46, 66 },
 	{ -46, 40 },
 	{ 46, 40 },
 	{ -46, 14 },
 	{ 46, 14 },
 	{ -46, -12 },
 	{ 46, -12 },
-	{ -46, -38 },
-	{ 46, -38 },
-	{ -14, -52 },
-	{ 14, -52 },
+	{ -15, 77 },
+	{ 15, 77 },
 }
 
 function KosLayout.seed(plotId: string): number
@@ -612,7 +615,7 @@ function KosLayout.houses(seed: number): { Part }
 	end
 	for index = 7, #cells do
 		local x, z = cells[index][1], cells[index][2]
-		local sideways = math.abs(x) > 30
+		local sideways = true -- semua rumah menghadap gang di sisi kos (x = 0 atau pagar)
 		local face = if sideways then (if x < 0 then 1 else -1) else 1
 		-- u = menyamping, v = ke arah muka rumah
 		local function box(

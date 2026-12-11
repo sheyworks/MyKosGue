@@ -62,13 +62,13 @@ end
 
 local function near(model: Model): boolean
 	local character = player.Character
-	local origin = model:GetAttribute("Origin") :: Vector3
 	if not character then
 		return false
 	end
 	local position = character:GetPivot().Position
-	local dx = math.max(math.abs(position.X - origin.X) - 64, 0)
-	local dz = math.max(math.abs(position.Z - origin.Z) - 64, 0)
+	local plotCenter = model:GetAttribute("Center") :: Vector3
+	local dx = math.max(math.abs(position.X - plotCenter.X) - 64, 0)
+	local dz = math.max(math.abs(position.Z - plotCenter.Z) - 64, 0)
 	return Vector2.new(dx, dz).Magnitude <= MAX_DISTANCE
 end
 

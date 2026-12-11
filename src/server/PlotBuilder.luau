@@ -433,6 +433,7 @@ function PlotBuilder.build(plotId: string, district: string, origin: Vector3, fl
 	local model = Instance.new("Model")
 	model.Name = plotId
 	model:SetAttribute("Origin", origin)
+	model:SetAttribute("Center", origin + Vector3.new(0, 0, KosLayout.shiftZ))
 	model:SetAttribute("District", district)
 	PlotBuilder.setFloors(model, floors)
 

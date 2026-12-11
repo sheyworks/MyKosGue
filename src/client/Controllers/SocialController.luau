@@ -19,7 +19,7 @@ local function visiting(): (string?, Player?)
 		local id = other:GetAttribute("PlotId")
 		local model = id and other ~= player and plots:FindFirstChild(id)
 		if model then
-			local origin = model:GetAttribute("Origin") :: Vector3
+			local origin = model:GetAttribute("Center") :: Vector3
 			if math.abs(position.X - origin.X) <= 70 and math.abs(position.Z - origin.Z) <= 70 then
 				return id, other
 			end
