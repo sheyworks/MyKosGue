@@ -139,11 +139,17 @@ return function(parts: { Shapes.Part })
 	post(-SIDE, FRONT)
 	post(SIDE, FRONT)
 
-	-- Gang antara pagar dan rumah tetangga
+	-- Gang beraspal mengelilingi pagar, nyambung ke jalan raya di depan
 	for _, x in { -32.5, 32.5 } do
-		deco(box("Gang", x, 0, 13.5, 2.8, 0.1, 101, "BatuParas", "Slate"))
+		deco(box("Gang", x, 0, 11.5, 3, 0.1, 105, "Aspal"))
+		for z = -36, 60, 6 do
+			deco(box("GarisGang", x, 0.1, z, 0.15, 0.02, 3, "PutihKapur"))
+		end
 	end
-	deco(box("Gang", 0, 0, -37.4, 62, 0.1, 1.2, "BatuParas", "Slate"))
+	deco(box("Gang", 0, 0, -38.3, 68, 0.1, 3.4, "Aspal"))
+	for x = -30, 30, 6 do
+		deco(box("GarisGang", x, 0.1, -38.3, 3, 0.02, 0.15, "PutihKapur"))
+	end
 
 	-- Gerbang angkul-angkul
 	for _, x in { -10, 10 } do

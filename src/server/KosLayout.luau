@@ -485,8 +485,8 @@ local CELLS = {
 	{ 46, -12 },
 	{ -46, -38 },
 	{ 46, -38 },
-	{ -14, -50 },
-	{ 14, -50 },
+	{ -14, -52 },
+	{ 14, -52 },
 }
 
 function KosLayout.seed(plotId: string): number
@@ -665,9 +665,43 @@ function KosLayout.houses(seed: number): { Part }
 			end
 		end
 		-- Tembok depan rendah dengan celah masuk, khas gang perumahan
-		for _, side in { -1, 1 } do
-			box("PagarRumah", side * 7.25, 0, 11, 8.5, 2.6, 0.6, "BataMerah", "Brick")
-		end
+		local gate = door * 3
+		box(
+			"PagarRumah",
+			(gate - 1.8 - 11.5) / 2,
+			0,
+			11,
+			gate - 1.8 + 11.5,
+			2.6,
+			0.6,
+			"BataMerah",
+			"Brick"
+		)
+		box(
+			"PagarRumah",
+			(gate + 1.8 + 11.5) / 2,
+			0,
+			11,
+			11.5 - gate - 1.8,
+			2.6,
+			0.6,
+			"BataMerah",
+			"Brick"
+		)
+		-- Jalan masuk dari pintu sampai gang
+		local from = front + 0.2
+		box(
+			"JalanRumah",
+			gate,
+			0.1,
+			(from + 12) / 2,
+			3,
+			0.05,
+			12 - from,
+			"BatuParas",
+			"Slate",
+			false
+		)
 		if roll(2) == 1 then
 			box(
 				"Kanopi",

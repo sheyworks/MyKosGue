@@ -369,6 +369,60 @@ for _, plot in Plots do
 		)
 	end
 end
+-- Jalan: gang mengelilingi pagar, nyambung ke jalan raya, dan tiap rumah punya jalan masuk
+local lanes = {}
+for _, part in ground do
+	if part.name == "Gang" then
+		table.insert(lanes, part)
+	end
+end
+check("gang kiri, kanan, belakang", #lanes, 3)
+local function onLane(x: number, z: number): boolean
+	for _, lane in lanes do
+		if
+			math.abs(x - lane.pos[1]) <= lane.size[1] / 2 + 0.01
+			and math.abs(z - lane.pos[3]) <= lane.size[3] / 2 + 0.01
+		then
+			return true
+		end
+	end
+	return false
+end
+check("gang nyambung ke jalan raya kiri", onLane(-32.5, 63.5), true)
+check("gang nyambung ke jalan raya kanan", onLane(32.5, 63.5), true)
+check("gang kiri-belakang nyambung", onLane(-32.5, -38.3) and onLane(0, -38.3), true)
+check("gang kanan-belakang nyambung", onLane(32.5, -38.3) and onLane(32.5, 0), true)
+for _, plot in Plots do
+	local seed = KosLayout.seed(plot.id)
+	local houses = KosLayout.houses(seed)
+	check(`{plot.id} tiap rumah berjalan masuk`, countNamed(houses, "JalanRumah"), 4)
+	for _, path in houses do
+		if path.name == "JalanRumah" then
+			-- ujung luar jalan rumah menempel gang
+			local reach = false
+			for _, step in { -1, 1 } do
+				local x = path.pos[1] + step * (path.size[1] / 2 + 0.3)
+				local z = path.pos[3] + step * (path.size[3] / 2 + 0.3)
+				reach = reach or onLane(x, path.pos[3]) or onLane(path.pos[1], z)
+			end
+			check(
+				`{plot.id} jalan rumah ({path.pos[1]},{path.pos[3]}) menyambung gang`,
+				reach,
+				true
+			)
+		end
+	end
+	for slot = 1, 6 do
+		local pad = KosLayout.land(slot, nil, nil, nil, seed)[1]
+		for _, lane in lanes do
+			check(
+				`{plot.id} gang tidak menimpa petak {slot}`,
+				overlaps(lane, pad.size, pad.pos),
+				false
+			)
+		end
+	end
+end
 local variety = 0
 for _ in arrangements do
 	variety += 1
