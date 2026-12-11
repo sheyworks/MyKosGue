@@ -153,7 +153,6 @@ for slot = 1, 6 do
 	for _, part in KosLayout.land(slot, "angkringan", 1, true) do
 		check(`petak {slot} di dalam plot`, math.abs(part.pos[1]) + part.size[1] / 2 <= 64, true)
 		check(`petak {slot} di dalam plot z`, math.abs(part.pos[3]) + part.size[3] / 2 <= 64, true)
-		check(`petak {slot} di luar gedung`, math.abs(part.pos[1]) - part.size[1] / 2 >= 26, true)
 		if part.name == "Petak" then
 			pad = part
 		end
@@ -287,15 +286,94 @@ local function fenced(x: number, z: number): boolean
 	return false
 end
 local holes = 0
-for step = -63, 63 do
-	for _, point in { { step, -63 }, { 63, step }, { -63, step }, { step, 63 } } do
-		local atGate = point[2] == 63 and math.abs(point[1]) < 12
-		if not atGate and not fenced(point[1], point[2]) then
+for x = -30, 30 do
+	for _, z in { -36, 63 } do
+		if not (z == 63 and math.abs(x) < 12) and not fenced(x, z) then
+			holes += 1
+		end
+	end
+end
+for z = -36, 63 do
+	for _, x in { -30, 30 } do
+		if not fenced(x, z) then
 			holes += 1
 		end
 	end
 end
 check("pagar tidak bolong", holes, 0)
+for _, part in ground do
+	if part.name == "Pagar" then
+		check("pagar menciut", math.abs(part.pos[1]) <= 31 and part.pos[3] >= -37, true)
+	end
+end
+check("ada area jemur", countNamed(ground, "LantaiJemur"), 1)
+for _, part in ground do
+	if part.name == "Jemuran" or part.name == "Cucian" or part.name == "LantaiJemur" then
+		check("jemuran di belakang, di dalam pagar", part.pos[3] < -23 and part.pos[3] > -36, true)
+	end
+end
+
+-- Pemukiman di luar pagar: 6 tanah dijual + 4 rumah, diacak per kos
+local function insideFence(part): boolean
+	return math.abs(part.pos[1]) - part.size[1] / 2 < 30.6
+		and part.pos[3] + part.size[3] / 2 > -36.6
+		and part.pos[3] - part.size[3] / 2 < 63.6
+end
+local arrangements = {}
+for _, plot in Plots do
+	local seed = KosLayout.seed(plot.id)
+	local pads = {}
+	local key = {}
+	for slot = 1, 6 do
+		local pad = KosLayout.land(slot, nil, nil, nil, seed)[1]
+		table.insert(pads, pad)
+		table.insert(key, `{pad.pos[1]},{pad.pos[3]}`)
+		check(`{plot.id} petak {slot} di luar pagar`, insideFence(pad), false)
+		for _, part in KosLayout.vacant(slot, seed) do
+			check(`{plot.id} {part.name} di luar pagar`, insideFence(part), false)
+		end
+		for _, other in pads do
+			if other ~= pad then
+				check(
+					`{plot.id} petak {slot} tidak bertumpuk`,
+					overlaps(pad, other.size, other.pos),
+					false
+				)
+			end
+		end
+	end
+	arrangements[table.concat(key, " ")] = true
+	local houses = KosLayout.houses(seed)
+	check(`{plot.id} ada 4 rumah`, countNamed(houses, "RumahDinding"), 4)
+	for _, part in houses do
+		check(
+			`{plot.id} {part.name} di dalam plot`,
+			math.abs(part.pos[1]) + part.size[1] / 2 <= 64
+				and math.abs(part.pos[3]) + part.size[3] / 2 <= 64,
+			true
+		)
+		check(`{plot.id} {part.name} di luar pagar`, insideFence(part), false)
+		for slot, pad in pads do
+			check(
+				`{plot.id} {part.name} tidak di petak {slot}`,
+				overlaps(part, { pad.size[1], 60, pad.size[3] }, { pad.pos[1], 30, pad.pos[3] }),
+				false
+			)
+		end
+		check(
+			`{plot.id} warna {part.color}`,
+			require("@lune/fs")
+				.readFile("src/shared/Palette.luau")
+				:find(`{part.color} = hex`, 1, true) ~= nil,
+			true
+		)
+	end
+end
+local variety = 0
+for _ in arrangements do
+	variety += 1
+end
+check("susunan tiap kos beragam", variety >= 5, true)
 check("gerbang terbuka", fenced(0, 63), false)
 for _, plot in Plots do
 	for _, part in ground do

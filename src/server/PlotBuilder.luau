@@ -161,11 +161,11 @@ function PlotBuilder.furnish(
 	folder.Parent = model
 end
 
-local function sign(part: Part, text: string)
+local function sign(part: Part, text: string, distance: number?)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(150, 36)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
-	gui.MaxDistance = 150
+	gui.MaxDistance = distance or 150
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundColor3 = (Palette :: any).PanelKrem
@@ -255,19 +255,26 @@ function PlotBuilder.lands(
 	local origin = model:GetAttribute("Origin") :: Vector3
 	local folder = Instance.new("Folder")
 	folder.Name = "Usaha"
+	local seed = KosLayout.seed(model.Name)
 	for slot = 1, Economy.businessSlots do
 		local owned = slot <= slots
 		local business = businesses[slot]
 		local ready = business ~= nil and daysPlayed >= business.readyDay
 		local specs = if owned
-			then KosLayout.land(slot, business and business.id, business and business.level, ready)
-			else KosLayout.vacant(slot)
+			then KosLayout.land(
+				slot,
+				business and business.id,
+				business and business.level,
+				ready,
+				seed
+			)
+			else KosLayout.vacant(slot, seed)
 		for _, spec in specs do
 			local part = makePart(spec, origin)
 			if spec.name == "PapanUsaha" then
 				sign(part, `{(Businesses.list :: any)[business.id].name} Lv{business.level}`)
 			elseif spec.name == "Petak" and owned and not business then
-				sign(part, "Petak lo — kosong")
+				sign(part, "Petak lo — kosong", 45)
 				addPrompt(part, "BangunUsaha", "Bangun Usaha", "Petak Kosong", 14)
 			elseif spec.name == "PapanDijual" then
 				local isNext = slot == slots + 1
@@ -276,7 +283,8 @@ function PlotBuilder.lands(
 					if not isNext
 						then "TANAH KOSONG"
 						elseif unlock then `DIJUAL {price} (Lv{unlock})`
-						else `DIJUAL {price}`
+						else `DIJUAL {price}`,
+					if isNext then 150 else 30
 				)
 				if isNext then
 					local buy = addPrompt(part, "BeliPetak", "Beli Tanah", price, 12)
@@ -413,6 +421,12 @@ function PlotBuilder.setFloors(model: Model, floors: number)
 	for roomId, closed in doors do
 		addDoor(model, roomId, closed)
 	end
+	local neighbours = Instance.new("Folder")
+	neighbours.Name = "Tetangga"
+	for _, spec in KosLayout.houses(KosLayout.seed(model.Name)) do
+		makePart(spec, origin).Parent = neighbours
+	end
+	neighbours.Parent = model
 end
 
 function PlotBuilder.build(plotId: string, district: string, origin: Vector3, floors: number): Model

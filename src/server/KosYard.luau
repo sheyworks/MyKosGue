@@ -5,7 +5,8 @@
 local Shapes = require("./Shapes")
 
 local GROUND = 0.4
-local EDGE = 63 -- garis pagar, plot 128 x 128
+-- Pagar hanya mengelilingi kos; di luarnya (plot 128 x 128) pemukiman
+local SIDE, BACK, FRONT = 30, -36, 63
 local GATE = 12 -- setengah lebar bukaan (sampai tepi luar pilar gerbang)
 
 -- Loket: jendela menghadap gerbang, belakang terbuka sebagai jalan masuk
@@ -116,24 +117,33 @@ return function(parts: { Shapes.Part })
 		deco(box("PuncakPagar", x, 5.4, z, 1.4, 0.4, 1.4, "BatuParas", "Slate"))
 		deco(ball("PuncakPagar", x, 5.8, z, 0.6, "BataMerah", "Brick"))
 	end
-	wall(0, -EDGE, EDGE * 2, 1.2)
-	wall(-EDGE, 0, 1.2, EDGE * 2)
-	wall(EDGE, 0, 1.2, EDGE * 2)
-	local front = EDGE - GATE
+	local depth, middle = FRONT - BACK, (FRONT + BACK) / 2
+	wall(0, BACK, SIDE * 2, 1.2)
+	wall(-SIDE, middle, 1.2, depth)
+	wall(SIDE, middle, 1.2, depth)
 	for _, side in { -1, 1 } do
-		wall(side * (GATE + front / 2), EDGE, front, 1.2)
+		wall(side * (GATE + SIDE) / 2, FRONT, SIDE - GATE, 1.2)
 	end
-	for n = -5, 5 do
-		local at = n * EDGE / 5
-		post(at, -EDGE)
-		if math.abs(at) > GATE then
-			post(at, EDGE)
-		end
-		if math.abs(n) < 5 then
-			post(-EDGE, at)
-			post(EDGE, at)
+	for n = -3, 3 do
+		local x = n * SIDE / 3
+		post(x, BACK)
+		if math.abs(x) > GATE then
+			post(x, FRONT)
 		end
 	end
+	for n = 1, 7 do
+		local z = BACK + n * depth / 8
+		post(-SIDE, z)
+		post(SIDE, z)
+	end
+	post(-SIDE, FRONT)
+	post(SIDE, FRONT)
+
+	-- Gang antara pagar dan rumah tetangga
+	for _, x in { -32.5, 32.5 } do
+		deco(box("Gang", x, 0, 13.5, 2.8, 0.1, 101, "BatuParas", "Slate"))
+	end
+	deco(box("Gang", 0, 0, -37.4, 62, 0.1, 1.2, "BatuParas", "Slate"))
 
 	-- Gerbang angkul-angkul
 	for _, x in { -10, 10 } do
@@ -222,19 +232,27 @@ return function(parts: { Shapes.Part })
 		bush(16 + n * 1.2, 0.6, 37, 1.7)
 	end
 
-	-- Jemuran di halaman belakang
-	for _, x in { -16, -2 } do
-		deco(tube("Jemuran", x, 0, -40, 0.35, 5, "KayuJati", "Wood"))
-		deco(box("Jemuran", x, 4.7, -40, 0.3, 0.3, 1.8, "KayuJati", "Wood"))
-	end
-	deco(box("Jemuran", -9, 4.8, -40, 14, 0.12, 0.12, "Aspal"))
-	for n, color in { "BiruLaut", "PutihKapur", "OranyeSenja", "BataMerah" } do
-		local x = -15 + n * 2.6
-		deco(box("Cucian", x, 2.8, -40, 1.8, 2, 0.15, color))
-		for _, dx in { -0.6, 0.6 } do
-			deco(box("Jepitan", x + dx, 4.65, -40, 0.18, 0.45, 0.3, "KayuJati", "Wood"))
+	-- Area jemur di belakang gedung
+	deco(box("LantaiJemur", -6, 0, -29.5, 26, 0.12, 10, "BatuParas", "Slate"))
+	for row, rowZ in { -27, -32 } do
+		for _, x in { -16, 4 } do
+			deco(tube("Jemuran", x, 0, rowZ, 0.35, 5, "KayuJati", "Wood"))
+			deco(box("Jemuran", x, 4.7, rowZ, 0.3, 0.3, 1.8, "KayuJati", "Wood"))
+		end
+		deco(box("Jemuran", -6, 4.8, rowZ, 20, 0.12, 0.12, "Aspal"))
+		for n, color in { "BiruLaut", "PutihKapur", "OranyeSenja", "BataMerah" } do
+			local x = -15 + n * 3.6 + row
+			deco(box("Cucian", x, 2.8, rowZ, 1.8, 2, 0.15, color))
+			for _, dx in { -0.6, 0.6 } do
+				deco(box("Jepitan", x + dx, 4.65, rowZ, 0.18, 0.45, 0.3, "KayuJati", "Wood"))
+			end
 		end
 	end
+	-- Ember dan keranjang cucian
+	for n, color in { "BiruLaut", "BataMerah" } do
+		deco(tube("Ember", 9 + n * 2, 0, -28, 1.6, 1.2, color))
+	end
+	deco(box("Keranjang", 13, 0, -32, 2, 1.4, 1.6, "KayuJati", "Wood"))
 
 	-- Loket: ambil sewa & ganti nama dari dalam; pemain muncul di sini
 	local x, z = LOKET_X, LOKET_Z

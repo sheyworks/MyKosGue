@@ -474,20 +474,61 @@ function KosLayout.build(floors: number, flatRoof: boolean?): { Part }
 	return parts
 end
 
--- Posisi 6 petak usaha, kiri-kanan gedung
-local SLOTS = {
-	{ -44, 16 },
-	{ 44, 16 },
-	{ -44, -12 },
-	{ 44, -12 },
-	{ -44, -40 },
-	{ 44, -40 },
+-- Kavling di luar pagar: kiri, kanan, dan belakang. Tiap kos mengacak mana yang
+-- dijual (6 pertama) dan mana yang sudah jadi rumah tetangga (sisanya).
+local CELLS = {
+	{ -46, 40 },
+	{ 46, 40 },
+	{ -46, 14 },
+	{ 46, 14 },
+	{ -46, -12 },
+	{ 46, -12 },
+	{ -46, -38 },
+	{ 46, -38 },
+	{ -14, -50 },
+	{ 14, -50 },
 }
+
+function KosLayout.seed(plotId: string): number
+	local seed = 7
+	for index = 1, #plotId do
+		seed = (seed * 131 + plotId:byte(index)) % 2147483647
+	end
+	return seed
+end
+
+local function randomizer(seed: number): (number) -> number
+	local state = seed % 2147483646 + 1
+	return function(n: number): number
+		state = state * 48271 % 2147483647
+		return state % n + 1
+	end
+end
+
+local function shuffled(seed: number?): { { number } }
+	local cells = table.clone(CELLS)
+	if seed then
+		local roll = randomizer(seed)
+		for index = #cells, 2, -1 do
+			local other = roll(index)
+			cells[index], cells[other] = cells[other], cells[index]
+		end
+	end
+	return cells
+end
+
 local ROOF_COLORS = { "AlangAlang", "KayuJati", "BiruLaut", "BataMerah", "EmasPrada" }
 
 -- Isi satu petak: kosong, sedang dibangun (perancah), atau kios jadi.
-function KosLayout.land(slot: number, business: string?, level: number?, ready: boolean?): { Part }
-	local x, z = SLOTS[slot][1], SLOTS[slot][2]
+function KosLayout.land(
+	slot: number,
+	business: string?,
+	level: number?,
+	ready: boolean?,
+	seed: number?
+): { Part }
+	local cell = shuffled(seed)[slot]
+	local x, z = cell[1], cell[2]
 	local parts: { Part } = {}
 	local function add(
 		name: string,
@@ -534,9 +575,10 @@ function KosLayout.land(slot: number, business: string?, level: number?, ready: 
 end
 
 -- Petak yang belum dibeli: tanah berpatok tali dengan papan menghadap gedung
-function KosLayout.vacant(slot: number): { Part }
-	local x, z = SLOTS[slot][1], SLOTS[slot][2]
-	local parts = KosLayout.land(slot)
+function KosLayout.vacant(slot: number, seed: number?): { Part }
+	local cell = shuffled(seed)[slot]
+	local x, z = cell[1], cell[2]
+	local parts = KosLayout.land(slot, nil, nil, nil, seed)
 	local function add(part: Part)
 		part.collide = false
 		table.insert(parts, part)
@@ -557,6 +599,120 @@ function KosLayout.vacant(slot: number): { Part }
 		box("TiangPapan", front, 0.2, dz, 0.4, 3, 0.4, "KayuJati")
 	end
 	box("PapanDijual", front, 3, 0, 0.5, 2.8, 7, "PutihKapur")
+	return parts
+end
+
+-- Rumah tetangga di kavling yang tidak dijual. Muka rumah menghadap kos.
+function KosLayout.houses(seed: number): { Part }
+	local parts: { Part } = {}
+	local cells = shuffled(seed)
+	local roll = randomizer(seed + 99)
+	local function pick(list: { string }): string
+		return list[roll(#list)]
+	end
+	for index = 7, #cells do
+		local x, z = cells[index][1], cells[index][2]
+		local sideways = math.abs(x) > 30
+		local face = if sideways then (if x < 0 then 1 else -1) else 1
+		-- u = menyamping, v = ke arah muka rumah
+		local function box(
+			name: string,
+			u: number,
+			y: number,
+			v: number,
+			su: number,
+			sy: number,
+			sv: number,
+			color: string,
+			material: string?,
+			collide: boolean?
+		)
+			local part = Shapes.block(
+				name,
+				if sideways then x + face * v else x + u,
+				GROUND + y,
+				if sideways then z + u else z + v,
+				if sideways then sv else su,
+				sy,
+				if sideways then su else sv,
+				color,
+				material
+			)
+			part.collide = collide ~= false
+			table.insert(parts, part)
+		end
+
+		local width, depth = 13 + roll(5), 11 + roll(3)
+		local height = if roll(3) == 1 then 14 else 8
+		local walls = pick({ "PutihKapur", "Pasir", "PanelKrem", "BatuParas", "BataMerah" })
+		local roofColor = pick({ "BataMerah", "KayuJati", "AlangAlang", "Aspal" })
+		local back = -11 + depth / 2
+		local front = back + depth / 2
+
+		box("HalamanRumah", 0, 0, 0, 23, 0.1, 23, "BatuParas", "Slate", false)
+		box("RumahDinding", 0, 0, back, width, height, depth, walls, "SmoothPlastic")
+		box("RumahAtap", 0, height, back, width + 1.6, 0.8, depth + 1.6, roofColor, "Brick")
+		box("RumahAtap", 0, height + 0.8, back, width - 2, 0.9, depth - 2, roofColor, "Brick")
+		box("RumahAtap", 0, height + 1.7, back, width - 7, 0.9, depth - 6, roofColor, "Brick")
+		local door = roll(3) - 2
+		box("RumahPintu", door * 3, 0, front + 0.1, 2.8, 5.6, 0.2, "KayuJati", "Wood", false)
+		for _, u in { -width / 2 + 2.2, width / 2 - 2.2 } do
+			if math.abs(u - door * 3) > 3 then
+				box("RumahJendela", u, 2.6, front + 0.1, 2.8, 2.6, 0.2, "BiruLaut", nil, false)
+			end
+			if height > 8 then
+				box("RumahJendela", u, 9, front + 0.1, 2.8, 2.6, 0.2, "BiruLaut", nil, false)
+			end
+		end
+		-- Tembok depan rendah dengan celah masuk, khas gang perumahan
+		for _, side in { -1, 1 } do
+			box("PagarRumah", side * 7.25, 0, 11, 8.5, 2.6, 0.6, "BataMerah", "Brick")
+		end
+		if roll(2) == 1 then
+			box(
+				"Kanopi",
+				door * 3,
+				6.4,
+				front + 1.6,
+				6,
+				0.3,
+				3,
+				pick({ "OranyeSenja", "BiruLaut", "HijauDaun" }),
+				"Wood",
+				false
+			)
+		end
+		if roll(3) > 1 then
+			local u = if roll(2) == 1 then -8.5 else 8.5
+			box("BatangRumah", u, 0, 7.5, 0.7, 3.4, 0.7, "KayuJati", "Wood", false)
+			box(
+				"RimbunRumah",
+				u,
+				3.2,
+				7.5,
+				3.6,
+				2.8,
+				3.6,
+				pick({ "HijauDaun", "HijauSawah" }),
+				"Grass",
+				false
+			)
+		end
+		if roll(3) == 1 then
+			box(
+				"Toren",
+				width / 2 - 2,
+				height + 2.6,
+				back - 2,
+				2.6,
+				2.8,
+				2.6,
+				"OranyeSenja",
+				nil,
+				false
+			)
+		end
+	end
 	return parts
 end
 
