@@ -72,6 +72,8 @@ export type PlayerData = {
 	staff: { [string]: boolean },
 	negativeMonths: number,
 	rebirths: number,
+	musicOff: boolean,
+	board: { score: number?, time: number? },
 	lastOnline: number,
 	stats: { totalEarned: number },
 }

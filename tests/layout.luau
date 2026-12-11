@@ -182,6 +182,43 @@ check(
 check("jadi: ada papan", countNamed(KosLayout.land(1, "parkir", 1, true), "PapanUsaha"), 1)
 check("jadi: tanpa perancah", countNamed(KosLayout.land(1, "parkir", 1, true), "Perancah"), 0)
 
+-- Lahan belum dibeli tetap kelihatan: tanah, patok, dan papan dijual
+for slot = 1, 6 do
+	local empty = KosLayout.vacant(slot)
+	check(`petak {slot} dijual punya papan`, countNamed(empty, "PapanDijual"), 1)
+	check(`petak {slot} dijual berpatok`, countNamed(empty, "Patok"), 4)
+	local pad = KosLayout.land(slot)[1]
+	for _, part in empty do
+		check(
+			`{part.name} dijual {slot} di dalam petaknya`,
+			math.abs(part.pos[1] - pad.pos[1]) + part.size[1] / 2 <= pad.size[1] / 2 + 0.01
+				and math.abs(part.pos[3] - pad.pos[3]) + part.size[3] / 2
+					<= pad.size[3] / 2 + 0.01,
+			true
+		)
+	end
+end
+
+-- Parkiran: motor terparkir di halaman depan tanpa menabrak apa pun
+local lotParts = KosLayout.parking()
+check("tiga motor", countNamed(lotParts, "BodiMotor"), 3)
+check("enam ban", countNamed(lotParts, "Ban"), 6)
+for _, part in lotParts do
+	for _, other in KosLayout.build(4) do
+		if other.name ~= "Tanah" and part.name ~= "LantaiParkir" then
+			check(
+				`parkiran {part.name} tidak menabrak {other.name}`,
+				overlaps(part, other.size, other.pos),
+				false
+			)
+		end
+	end
+	for slot = 1, 6 do
+		local pad = KosLayout.land(slot)[1]
+		check(`parkiran {part.name} di luar petak {slot}`, overlaps(part, pad.size, pad.pos), false)
+	end
+end
+
 -- Perabot per level (GDD Visual); penghuni digambar klien sebagai NPC, lihat tests/npc
 local KEYS = { "kasur", "lemari", "meja", "ac", "kamarMandi" }
 local function names(list): { [string]: number }
@@ -329,6 +366,12 @@ for floor = 1, 8 do
 			table.insert(everything, part)
 		end
 	end
+end
+for _, part in KosLayout.parking() do
+	table.insert(everything, part)
+end
+for _, part in KosLayout.vacant(1) do
+	table.insert(everything, part)
 end
 for slot = 1, 6 do
 	for _, part in KosLayout.land(slot, "angkringan", 5, true) do

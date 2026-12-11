@@ -49,6 +49,16 @@ local function setProfile(player: Player, title: string, name: string): string
 end
 
 function IdentityService.init()
+	-- Pengaturan, bukan aksi kos: boleh dari mana saja
+	Net.handle("SetMusic", function(player: Player, off: boolean): string
+		local data = DataService.get(player)
+		if not data then
+			return "loading"
+		end
+		data.musicOff = off
+		Session.push(player)
+		return "ok"
+	end)
 	Net.handle("SetProfile", setProfile)
 	DataService.onLoaded(function(player, data)
 		if data.kosName ~= "" then

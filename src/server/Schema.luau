@@ -1,7 +1,7 @@
 --!strict
 -- Profil default dan migrasi. Ubah skema = naikkan VERSION + tambah MIGRATIONS[versiLama].
 
-local VERSION = 5
+local VERSION = 6
 
 type Migrations = { [number]: (any) -> () }
 local MIGRATIONS: Migrations = {
@@ -26,6 +26,11 @@ local MIGRATIONS: Migrations = {
 		data.filter = 0
 		data.closed = false
 		data.likes = {}
+	end,
+	-- Musik bisa dimatikan; acuan anti-lonjakan leaderboard
+	[5] = function(data)
+		data.musicOff = false
+		data.board = {}
 	end,
 }
 
@@ -73,6 +78,8 @@ function Schema.template(economy: {
 		filter = 0,
 		closed = false,
 		likes = {},
+		musicOff = false,
+		board = {},
 		buildings = { { id = "main", type = "kos", floors = 1, rooms = rooms } },
 		tenants = {},
 		businesses = {},

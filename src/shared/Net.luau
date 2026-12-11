@@ -36,6 +36,7 @@ Net.Remotes = table.freeze({
 	BuildBusiness = table.freeze({ "string" }),
 	UpgradeBusiness = table.freeze({ "string" }),
 	TakeLoan = table.freeze({ "string" }), -- "bank" | "pinjol"
+	SetMusic = table.freeze({ "boolean" }), -- true = musik dimatikan
 })
 
 function Net.validate(spec: { string }, ...: any): boolean

@@ -533,4 +533,61 @@ function KosLayout.land(slot: number, business: string?, level: number?, ready: 
 	return parts
 end
 
+-- Petak yang belum dibeli: tanah berpatok tali dengan papan menghadap gedung
+function KosLayout.vacant(slot: number): { Part }
+	local x, z = SLOTS[slot][1], SLOTS[slot][2]
+	local parts = KosLayout.land(slot)
+	local function add(part: Part)
+		part.collide = false
+		table.insert(parts, part)
+	end
+	local function box(name, dx, y, dz, sx, sy, sz, color)
+		add(Shapes.block(name, x + dx, GROUND + y, z + dz, sx, sy, sz, color, "Wood"))
+	end
+	for _, dx in { -11.4, 11.4 } do
+		for _, dz in { -11.4, 11.4 } do
+			box("Patok", dx, 0.2, dz, 0.6, 2.4, 0.6, "KayuJati")
+		end
+		box("Tali", dx, 2.1, 0, 0.15, 0.15, 22.8, "PutihKapur")
+	end
+	box("Tali", 0, 2.1, -11.4, 22.8, 0.15, 0.15, "PutihKapur")
+	box("Tali", 0, 2.1, 11.4, 22.8, 0.15, 0.15, "PutihKapur")
+	local front = if x < 0 then 10 else -10
+	for _, dz in { -2.5, 2.5 } do
+		box("TiangPapan", front, 0.2, dz, 0.4, 3, 0.4, "KayuJati")
+	end
+	box("PapanDijual", front, 3, 0, 0.5, 2.8, 7, "PutihKapur")
+	return parts
+end
+
+-- Motor terparkir di halaman depan kiri (muncul setelah Parkiran dibangun)
+function KosLayout.parking(): { Part }
+	local parts: { Part } = {}
+	local function add(part: Part, collide: boolean?)
+		part.collide = collide == true
+		table.insert(parts, part)
+	end
+	local function box(name, x, y, z, sx, sy, sz, color, material: string?)
+		add(Shapes.block(name, x, GROUND + y, z, sx, sy, sz, color, material))
+	end
+	box("LantaiParkir", -19, 0, 44, 14, 0.15, 9, "Aspal", "Slate")
+	for n = 0, 4 do
+		box("GarisParkir", -25 + n * 3, 0.15, 44, 0.2, 0.03, 7, "PutihKapur")
+	end
+	for n, color in { "BiruLaut", "BataMerah", "PutihKapur" } do
+		local x = -26.5 + n * 3
+		for _, dz in { -1.6, 1.6 } do
+			local wheel = Shapes.tube("Ban", x, GROUND + 0.69, 44 + dz, 1.4, 0.4, "Aspal")
+			wheel.rot = { 0, 0, 90 }
+			add(wheel)
+		end
+		box("BodiMotor", x, 0.8, 44.2, 0.9, 0.8, 2.6, color)
+		box("JokMotor", x, 1.6, 44.7, 0.8, 0.3, 1.6, "Aspal")
+		box("BodiMotor2", x, 0.8, 42.6, 0.8, 1.6, 0.5, color)
+		box("Setang", x, 2.4, 42.6, 1.7, 0.2, 0.25, "Aspal")
+		add(Shapes.ball("LampuMotor", x, GROUND + 2, 42.2, 0.45, "PanelKrem"))
+	end
+	return parts
+end
+
 return KosLayout

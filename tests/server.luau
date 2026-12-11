@@ -41,6 +41,11 @@ check("data asli utuh", old.lama, 7)
 check("versi sama", (Schema.migrate({ version = 2 }, {}, 2) :: any).version, 2)
 check("versi lebih baru ditolak", Schema.migrate({ version = 99 }), nil)
 check("migrasi hilang ditolak", Schema.migrate({ version = 1 }, {}, 2), nil)
+local v5 = Schema.template(Economy) :: any
+v5.version, v5.musicOff, v5.board = 5, nil, nil
+local v6 = Schema.migrate(v5) :: any
+check("v5 naik: musik menyala", v6.musicOff, false)
+check("v5 naik: acuan leaderboard kosong", type(v6.board), "table")
 check(
 	"migrasi error ditolak",
 	Schema.migrate(old, {

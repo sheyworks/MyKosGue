@@ -3,6 +3,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared") :: any
@@ -17,6 +18,7 @@ local Tenants = require(Shared.Config.Tenants) :: any
 local Palette = require(Shared.Palette) :: any
 
 local Sections = require(script.Parent.Parent.UI.Sections) :: any
+local AudioController = require(script.Parent.AudioController) :: any
 
 local player = Players.LocalPlayer
 local money = Formulas.formatRupiah
@@ -51,6 +53,7 @@ local MESSAGES: { [string]: string } = {
 
 local TABS = { "Kamar", "Gedung", "Usaha", "Keuangan", "Paspor" }
 local tab = "Kamar"
+local music: TextButton
 
 local gui: ScreenGui
 local chips: { [string]: TextLabel } = {}
@@ -165,9 +168,13 @@ end
 
 local function invoke(name: string, ...: any): string
 	local remote = remotes:WaitForChild(name) :: RemoteFunction
+	if name == "CollectDebt" or name == "CollectAll" then
+		AudioController.play("knock")
+	end
 	local result = remote:InvokeServer(...)
 	if MESSAGES[result] then
 		say(MESSAGES[result])
+		AudioController.play("error")
 	end
 	return result
 end
@@ -491,6 +498,7 @@ local lastLevel: number? = nil
 local book: TextButton
 
 local function render(state: any)
+	music.Text = if state.musicOff then "🔇\nMusik" else "🎵\nMusik"
 	lastState = state
 	draw(state)
 	showEvent(state.event)
@@ -732,6 +740,9 @@ local function buildUi()
 		focus(nil)
 		panel.Visible = show
 	end)
+	music = dockButton("🎵", "Musik", 5, function()
+		invoke("SetMusic", not (lastState and lastState.musicOff))
+	end, "Secondary")
 	-- Dua kolom supaya kelima kawasan muat di HP kecil (tinggi UI ±280 px)
 	picker = window(UDim2.new(0.92, 0, 1, -8))
 	picker.ZIndex = 3
@@ -839,6 +850,24 @@ function HudController.start()
 	remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local state = remotes:WaitForChild("State") :: RemoteEvent
 	state.OnClientEvent:Connect(render)
+	-- Papan tanah & petak kosong di halaman sendiri
+	ProximityPromptService.PromptTriggered:Connect(function(prompt)
+		local plots = workspace:FindFirstChild("Plots")
+		local own = plots and plots:FindFirstChild(player:GetAttribute("PlotId") or "")
+		if not own or not prompt:IsDescendantOf(own) then
+			return
+		end
+		if prompt.Name == "BeliPetak" then
+			invoke("BuyLand")
+		elseif prompt.Name == "BangunUsaha" then
+			tab = "Usaha"
+			focus(nil)
+			panel.Visible = true
+			if lastState then
+				draw(lastState)
+			end
+		end
+	end)
 	player:GetAttributeChangedSignal("OfflineCash"):Connect(showOffline)
 	showOffline()
 	while invoke("Sync") == "loading" do

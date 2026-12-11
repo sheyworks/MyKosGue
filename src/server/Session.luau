@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Plots = require(ReplicatedStorage.Shared.Config.Plots)
+local Businesses = require(ReplicatedStorage.Shared.Config.Businesses)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local PlotBuilder = require("./PlotBuilder")
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -83,7 +84,17 @@ function Session.push(player: Player, report: any?, stamps: { string }?)
 	if model and model:IsA("Model") then
 		PlotBuilder.setFloors(model, data.buildings[1].floors)
 		PlotBuilder.furnish(model, data.buildings[1].rooms, data.tenants, player.UserId)
-		PlotBuilder.lands(model, data.landSlots, data.businesses, data.daysPlayed)
+		if data.district then
+			PlotBuilder.lands(
+				model,
+				data.landSlots,
+				data.businesses,
+				data.daysPlayed,
+				Formulas.formatRupiah(Business.landPrice(data)),
+				if data.level < Businesses.unlock then Businesses.unlock else nil
+			)
+		end
+		PlotBuilder.parking(model, data.staff.parkiran == true)
 	end
 
 	if model and model:IsA("Model") then
@@ -146,6 +157,7 @@ function Session.push(player: Player, report: any?, stamps: { string }?)
 		stamps = stamps,
 		kosName = data.kosName,
 		title = data.title,
+		musicOff = data.musicOff,
 		closes = data.closes,
 		assets = Level.assets(data),
 		totalEarned = data.stats.totalEarned,

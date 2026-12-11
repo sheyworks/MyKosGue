@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Businesses = require(ReplicatedStorage.Shared.Config.Businesses)
 local Meshes = require(ReplicatedStorage.Shared.Config.Meshes)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Styles = require(ReplicatedStorage.Shared.Config.Styles)
 local Tenant = require(ReplicatedStorage.Shared.Rules.Tenant)
@@ -209,9 +210,34 @@ function PlotBuilder.nameboard(model: Model, name: string, bali: boolean)
 	gui.Parent = board
 end
 
--- Petak lahan & usaha; bangun ulang hanya kalau berubah.
-function PlotBuilder.lands(model: Model, slots: number, businesses: { any }, daysPlayed: number)
-	local signature = { tostring(slots) }
+local function addPrompt(
+	part: BasePart,
+	name: string,
+	action: string,
+	object: string,
+	distance: number
+): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = name
+	prompt.ActionText = action
+	prompt.ObjectText = object
+	prompt.MaxActivationDistance = distance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = part
+	return prompt
+end
+
+-- Enam petak selalu kelihatan: usaha, petak milik sendiri, atau tanah dijual.
+-- shortcut: petak dibeli berurutan, ganti kalau pemain harus bisa memilih petaknya.
+function PlotBuilder.lands(
+	model: Model,
+	slots: number,
+	businesses: { any },
+	daysPlayed: number,
+	price: string,
+	unlock: number?
+)
+	local signature = { tostring(slots), price, tostring(unlock) }
 	for _, business in businesses do
 		local ready = daysPlayed >= business.readyDay
 		table.insert(signature, `{business.id}{business.level}{ready}`)
@@ -229,15 +255,33 @@ function PlotBuilder.lands(model: Model, slots: number, businesses: { any }, day
 	local origin = model:GetAttribute("Origin") :: Vector3
 	local folder = Instance.new("Folder")
 	folder.Name = "Usaha"
-	for slot = 1, slots do
+	for slot = 1, Economy.businessSlots do
+		local owned = slot <= slots
 		local business = businesses[slot]
 		local ready = business ~= nil and daysPlayed >= business.readyDay
-		local specs =
-			KosLayout.land(slot, business and business.id, business and business.level, ready)
+		local specs = if owned
+			then KosLayout.land(slot, business and business.id, business and business.level, ready)
+			else KosLayout.vacant(slot)
 		for _, spec in specs do
 			local part = makePart(spec, origin)
 			if spec.name == "PapanUsaha" then
 				sign(part, `{(Businesses.list :: any)[business.id].name} Lv{business.level}`)
+			elseif spec.name == "Petak" and owned and not business then
+				sign(part, "Petak lo — kosong")
+				addPrompt(part, "BangunUsaha", "Bangun Usaha", "Petak Kosong", 14)
+			elseif spec.name == "PapanDijual" then
+				local isNext = slot == slots + 1
+				sign(
+					part,
+					if not isNext
+						then "TANAH KOSONG"
+						elseif unlock then `DIJUAL {price} (Lv{unlock})`
+						else `DIJUAL {price}`
+				)
+				if isNext then
+					local buy = addPrompt(part, "BeliPetak", "Beli Tanah", price, 12)
+					buy.HoldDuration = 1 -- tahan sebentar supaya tidak kebeli tak sengaja
+				end
 			end
 			part.Parent = folder
 		end
@@ -245,21 +289,23 @@ function PlotBuilder.lands(model: Model, slots: number, businesses: { any }, day
 	folder.Parent = model
 end
 
-local function addPrompt(
-	part: BasePart,
-	name: string,
-	action: string,
-	object: string,
-	distance: number
-): ProximityPrompt
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = name
-	prompt.ActionText = action
-	prompt.ObjectText = object
-	prompt.MaxActivationDistance = distance
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = part
-	return prompt
+-- Motor terparkir muncul selama Parkiran disewa
+function PlotBuilder.parking(model: Model, owned: boolean)
+	local folder = model:FindFirstChild("Parkiran")
+	if (folder ~= nil) == owned then
+		return
+	end
+	if folder then
+		folder:Destroy()
+		return
+	end
+	local origin = model:GetAttribute("Origin") :: Vector3
+	local lot = Instance.new("Folder")
+	lot.Name = "Parkiran"
+	for _, spec in KosLayout.parking() do
+		makePart(spec, origin).Parent = lot
+	end
+	lot.Parent = model
 end
 
 -- Pintu kamar: siapa saja boleh buka-tutup, supaya tidak ada yang terkunci di dalam.

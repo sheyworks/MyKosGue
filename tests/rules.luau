@@ -762,5 +762,70 @@ do
 	check("offline: rugi tidak memotong kas", broke.cash, before)
 	check("offline: dapatnya nol", report3.earned, 0)
 end
+-- Bunyi dipilih dari perubahan State
+do
+	local Sound = require("../src/shared/Rules/Sound")
+	local function state(over: any): any
+		local s = {
+			cash = 1000,
+			rentBox = 500,
+			level = 1,
+			floors = 1,
+			rooms = { { id = "1-1", facilities = {} } },
+		}
+		for key, value in over or {} do
+			s[key] = value
+		end
+		return s
+	end
+	local function cues(before: any, after: any): string
+		return table.concat(Sound.cues(before, after), ",")
+	end
+	check("masuk pertama diam", cues(nil, state()), "")
+	check("tidak ada perubahan diam", cues(state(), state()), "")
+	check("ambil sewa", cues(state(), state({ cash = 1500, rentBox = 0 })), "collect")
+	check("bayar", cues(state(), state({ cash = 400 })), "pay")
+	check(
+		"upgrade menggantikan bunyi bayar",
+		cues(state(), state({ cash = 400, rooms = { { id = "1-1", facilities = { kasur = 1 } } } })),
+		"upgrade"
+	)
+	check("lantai baru", cues(state(), state({ cash = 1, floors = 2 })), "upgrade")
+	local filled = state({ rooms = { { id = "1-1", facilities = {}, tenant = {} } } })
+	check("penghuni masuk", cues(state(), filled), "tenantIn")
+	check("penghuni keluar", cues(filled, state()), "tenantOut")
+	check("naik level", cues(state(), state({ level = 2 })), "levelUp")
+	check("kartu baru", cues(state(), state({ event = { id = "a" } })), "card")
+	check(
+		"kartu sama diam",
+		cues(state({ event = { id = "a" } }), state({ event = { id = "a" } })),
+		""
+	)
+	check("stempel", cues(state(), state({ stamps = { "x" } })), "stamp")
+	check(
+		"tutup buku untung",
+		cues(state(), state({ cash = 10, report = { profit = 5 } })),
+		"profit"
+	)
+	check("tutup buku rugi", cues(state(), state({ cash = 10, report = { profit = -5 } })), "loss")
+end
+
+-- Leaderboard menahan lonjakan > 10x dalam 1 jam
+do
+	local Board = require("../src/shared/Rules/Leaderboard")
+	local score, ref = Board.publish(nil, 30_000_000, 0)
+	check("skor pertama diterima", score, 30_000_000)
+	score = Board.publish(ref, 100_000_000, 60)
+	check("naik wajar diterima", score, 100_000_000)
+	score, ref = Board.publish(ref, 900_000_000, 60)
+	check("lonjakan ditahan", score, 30_000_000)
+	score = Board.publish(ref, 900_000_000, 3601)
+	check("lewat satu jam diterima", score, 900_000_000)
+	score = Board.publish(nil, -5, 0)
+	check("aset minus jadi nol", score, 0)
+	local _, small = Board.publish(nil, 0, 0)
+	check("modal awal bukan lonjakan", (Board.publish(small, 150_000_000, 60)), 150_000_000)
+end
+
 print(`{passed} lulus, {failed} gagal`)
 assert(failed == 0, "test gagal")
